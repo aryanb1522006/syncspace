@@ -21,7 +21,7 @@
 //
 // EMBEDDING_PROVIDER=transformers (optional)
 //   Uses a real pretrained sentence-embedding model (default:
-//   'Xenova/all-MiniLM-L6-v2') through the optional `@xenova/transformers`
+//   'Xenova/all-MiniLM-L6-v2') through the optional `@huggingface/transformers`
 //   package for genuine semantic embeddings. This is the recommended
 //   provider for production if outbound network access to download model
 //   weights is available. If the package is not installed, or the model
@@ -135,8 +135,8 @@ let transformersUnavailableLogged = false;
  */
 function describeTransformersFailure(error, modelName) {
   const message = String(error?.message ?? error);
-  if (error?.code === 'ERR_MODULE_NOT_FOUND' || /Cannot find package '@xenova\/transformers'/.test(message)) {
-    return `the '@xenova/transformers' package is not installed. Run 'npm install' (it's an optional ` +
+  if (/Cannot find package '@huggingface\/transformers'/.test(message)) {
+    return `the '@huggingface/transformers' package is not installed. Run 'pnpm install' (it's an optional ` +
       `dependency, declared in package.json) to install it.`;
   }
   if (/Forbidden access to file|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed/i.test(message)) {
@@ -153,14 +153,14 @@ async function loadTransformersPipeline(modelName) {
       // Optional dependency: only imported when EMBEDDING_PROVIDER=transformers.
       // Wrapped so environments without network access (or without the
       // package installed) gracefully fall back to the hashing provider.
-      const transformers = await import('@xenova/transformers');
+      const transformers = await import('@huggingface/transformers');
       if (env.embeddingCacheDir) {
         // Persist downloaded model weights across restarts/redeploys
         // instead of re-downloading them (and needing network access
         // again) every time the process starts.
         transformers.env.cacheDir = env.embeddingCacheDir;
       }
-      return transformers.pipeline('feature-extraction', modelName);
+      return transformers.pipeline('feature-extraction', modelName, { device: 'cpu', dtype: 'q8' });
     })().catch((error) => {
       transformersPipelinePromise = null;
       throw error;
@@ -223,12 +223,16 @@ export async function generateEmbedding(text) {
   return (await generateEmbeddingWithModel(text)).embedding;
 }
 
+export function comparableEmbeddings(vectorA, modelA, vectorB, modelB) {
+  return Boolean(modelA) && modelA === modelB
+    && Array.isArray(vectorA) && Array.isArray(vectorB)
+    && vectorA.length === vectorB.length
+    && vectorA.some(Boolean) && vectorB.some(Boolean);
+}
+
 /**
- * Cosine similarity between two vectors, in [-1, 1].
- * Returns 0 for missing/empty/zero-magnitude vectors instead of NaN so it
- * is always safe to use directly in scoring formulas. Vectors of different
- * lengths come from different models (e.g. a 256-d hashing fallback vs a
- * 384-d transformer vector) and are not comparable, so they also score 0.
+ * Cosine similarity between two vectors, in [-1, 1]. Returns 0 for
+ * missing, empty, zero-magnitude, or differently sized vectors.
  */
 export function cosineSimilarity(vectorA, vectorB) {
   if (!Array.isArray(vectorA) || !Array.isArray(vectorB)) return 0;

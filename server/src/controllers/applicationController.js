@@ -5,6 +5,7 @@ import {
   listStudentApplications
 } from '../models/applicationModel.js';
 import { decideApplication } from '../services/teamWorkflow.js';
+import { env } from '../config/env.js';
 
 export async function applyToProject(req, res) {
   const application = await createApplication(req.user.id, Number(req.params.id), req.user.collegeId);
@@ -23,7 +24,8 @@ export async function getMyApplications(req, res) {
 
 export async function updateApplication(req, res) {
   const result = await decideApplication(applicationWorkflowRepository, {
-    applicationId: Number(req.params.id), ownerId: req.user.id, decision: req.body.status
+    applicationId: Number(req.params.id), ownerId: req.user.id, decision: req.body.status,
+    sendAcceptanceEmail: env.acceptanceEmailConfigured
   });
   res.json({ result });
 }

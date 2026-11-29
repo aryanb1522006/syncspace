@@ -28,7 +28,7 @@
 // 0-100 (rounded) to stay visually consistent with the existing
 // `match.score` field already returned by the API.
 
-import { cosineSimilarity, generateEmbedding } from './embeddingService.js';
+import { comparableEmbeddings, cosineSimilarity } from './embeddingService.js';
 import { matchSkillsSemantically } from './semanticSkillMatching.js';
 import { env } from '../config/env.js';
 
@@ -103,25 +103,31 @@ export function computeFinalScore(skillScore, cosineScore, weights = {}) {
 }
 
 /**
- * Computes the full combined recommendation payload for a single project:
- * exact/semantic skill matches plus the skillScore / cosineScore /
- * finalScore trio, all normalized to 0-1 then scaled to 0-100 to match the
- * existing `match.score` presentation.
+ * Scores a project for ranking. Use skill overlap alone when the profile
+ * and project lack comparable embeddings.
  */
-export async function computeRecommendationScore({
-  student,
-  studentEmbedding,
-  matchBreakdown,
-  project
-}) {
+export function scoreProjectRecommendation({ studentEmbedding, studentEmbeddingModel, matchBreakdown, project }) {
+  const skillScore = computeSkillScore(matchBreakdown);
+  const semanticAvailable = comparableEmbeddings(
+    studentEmbedding, studentEmbeddingModel, project.descriptionEmbedding, project.embeddingModel
+  );
+  const cosineScore = semanticAvailable ? computeCosineScore(studentEmbedding, project.descriptionEmbedding) : 0;
+  const weights = semanticAvailable ? effectiveScoreWeights() : { skillScore: 1, cosineScore: 0 };
+  return {
+    finalScore: Math.round((weights.skillScore * skillScore + weights.cosineScore * cosineScore) * 100),
+    skillScore: Math.round(skillScore * 100),
+    cosineScore: Math.round(cosineScore * 100),
+    semanticAvailable,
+    weights
+  };
+}
+
+export async function explainProjectRecommendation({ student, project, score }) {
   const { exactMatches, semanticMatches, unmatched } = await matchSkillsSemantically(
     student.skills,
     project.skills
   );
 
-  const skillScore = computeSkillScore(matchBreakdown);
-  const cosineScore = computeCosineScore(studentEmbedding, project.descriptionEmbedding);
-  const finalScore = computeFinalScore(skillScore, cosineScore);
   // Where each matched skill is evidenced (GitHub, LinkedIn export); an
   // empty list means the skill is self-declared on SyncSpace.
   const evidenceBySkill = new Map((student.skills ?? []).map((skill) => [
@@ -129,10 +135,7 @@ export async function computeRecommendationScore({
   ]));
 
   return {
-    finalScore: Math.round(finalScore * 100),
-    skillScore: Math.round(skillScore * 100),
-    cosineScore: Math.round(cosineScore * 100),
-    weights: effectiveScoreWeights(),
+    ...score,
     matchedSkills: exactMatches.map((skill) => ({
       skillId: skill.skillId ?? skill.id,
       name: skill.name,
@@ -144,4 +147,6 @@ export async function computeRecommendationScore({
   };
 }
 
-export { generateEmbedding };
+export function computeRecommendationScore(input) {
+  return explainProjectRecommendation({ ...input, score: scoreProjectRecommendation(input) });
+}

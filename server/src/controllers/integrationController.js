@@ -7,7 +7,7 @@ import {
   getConnection,
   listConnections,
   listDecisions,
-  listPendingSkillEvidence,
+  listEvidenceWithReview,
   recordSyncError,
   replaceSourceEvidence,
   saveGitHubConnection,
@@ -29,6 +29,7 @@ import { parseLinkedInUpload, previewLinkedInUpload } from '../services/linkedin
 import { exchangeLinkedin, linkedinAuthorize, linkedinState, verifyLinkedinState, MAX_LINKEDIN_AUTHORIZATION_CODE_LENGTH } from '../services/linkedinIdentity.js';
 import { linkedinAccount, removeLinkedinAccount, saveLinkedinAccount, useLinkedinDetails } from '../models/linkedinIdentityModel.js';
 import { buildSkillReview, decideSkillSuggestion } from '../services/skillReview.js';
+import { summarizeEvidence } from '../services/evidenceScoring.js';
 import { decryptToken, encryptToken } from '../services/tokenCrypto.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -51,20 +52,32 @@ const publicConnection = (connection) => connection && {
   status: connection.status,
   connectedAt: connection.connectedAt,
   lastSyncedAt: connection.lastSyncedAt,
-  lastSyncError: connection.lastSyncError
+  lastSyncError: connection.lastSyncError,
+  importSections: connection.importSections
 };
 
 async function overview(student) {
   const [connections, evidence, decisions, account] = await Promise.all([
-    listConnections(student.id), listPendingSkillEvidence(student.id), listDecisions(student.id), linkedinAccount(student.id)
+    listConnections(student.id), listEvidenceWithReview(student.id), listDecisions(student.id), linkedinAccount(student.id)
   ]);
   const bySource = new Map(connections.map((connection) => [connection.source, connection]));
+  const reviewIds = new Set();
+  const pendingEvidence = [];
+  const savedEvidence = [];
+  for (const { reviewId, ...item } of evidence) {
+    if (reviewId) {
+      reviewIds.add(reviewId);
+      pendingEvidence.push(item);
+    } else {
+      savedEvidence.push(item);
+    }
+  }
   return {
     github: { configured: env.githubOAuthConfigured, connection: publicConnection(bySource.get('github')) ?? null },
     linkedin: { configured: env.linkedinOAuthConfigured, account, connection: publicConnection(bySource.get('linkedin_export')) ?? null },
-    reviewIds: [...new Set(evidence.map(({ reviewId }) => reviewId))],
-    skills: buildSkillReview(evidence, decisions, student.skills.map((skill) => skill.id))
-      .map(({ items, ...group }) => ({ ...group, items: items.map(({ reviewId: _reviewId, ...item }) => item) }))
+    reviewIds: [...reviewIds],
+    skills: buildSkillReview(pendingEvidence, decisions, student.skills.map((skill) => skill.id)),
+    savedEvidence: summarizeEvidence(savedEvidence)
   };
 }
 
@@ -133,7 +146,7 @@ export async function exchangeGitHubCode(req, res) {
     codeVerifier: decryptToken(transaction.verifier_ciphertext, env.tokenEncryptionKey)
   });
   const user = await createGitHubClient({ token }).getAuthenticatedUser();
-  await saveGitHubConnection({
+  const connection = await saveGitHubConnection({
     studentId: student.id,
     providerUserId: String(user.id),
     username: user.login,
@@ -141,7 +154,13 @@ export async function exchangeGitHubCode(req, res) {
     accessTokenCiphertext: encryptToken(token, env.tokenEncryptionKey),
     requestId
   });
-  await syncGitHub(student, await getConnection(student.id, 'github'));
+  try {
+    await syncGitHub(student, connection);
+  } catch (error) {
+    const result = await overview(student);
+    if (!result.github.connection?.lastSyncError) throw error;
+    return res.json({ ...result, initialSyncFailed: true });
+  }
   res.json(await overview(student));
 }
 
@@ -183,7 +202,7 @@ export async function importLinkedIn(req, res) {
   try { sections = JSON.parse(req.body.sections); } catch { throw new AppError(400, 'Select the sections to import.'); }
   const student = await currentStudent(req);
   const { evidence, profileText, sectionsFound } = parseLinkedInUpload(req.file.buffer, req.file.originalname, await listSkillDictionary(), sections);
-  await replaceSourceEvidence({ studentId: student.id, source: 'linkedin_export', evidence, profileText });
+  await replaceSourceEvidence({ studentId: student.id, source: 'linkedin_export', evidence, profileText, importSections: sectionsFound });
   res.json({ ...(await overview(student)), import: { sectionsFound, evidenceCount: evidence.length } });
 }
 

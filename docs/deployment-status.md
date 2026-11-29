@@ -2,6 +2,8 @@
 
 Last updated: 2026-08-13
 
+This ledger records historical deployment checks. Use the [pilot release verification steps](production-runbook.md#pilot-release-verification) to verify the current deployed revisions, applied migrations, and two-account workflow.
+
 ## Public services
 
 - API origin: https://syncspace-53r3.onrender.com

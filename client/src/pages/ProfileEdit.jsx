@@ -123,7 +123,7 @@ export function ProfileEdit() {
   const availableSkills = skills.filter((skill) => !profile.skills.some((current) => Number(current.id) === Number(skill.id)));
 
   return <AppShell>
-    <header className="page-header"><div><h1>Your profile</h1><p>Keep this honest and current—better context makes better matches.</p></div></header>
+    <header className="page-header"><div><h1>Your profile</h1><p>Manage your skills, availability, and connected profiles.</p></div></header>
     <form className="profile-form" onSubmit={saveProfile}>
       <section>
         <h2>About you</h2>
@@ -141,7 +141,11 @@ export function ProfileEdit() {
             <small>Show your links to college members viewing your projects and to project leaders reviewing your applications.</small>
           </span>
         </label>
-        <Button type="submit" disabled={profileSaving || integrationBusy}>{profileSaving ? 'Saving…' : 'Save profile'}</Button>
+        <div className="profile-save">
+          <Button type="submit" disabled={profileSaving || integrationBusy}>{profileSaving ? 'Saving…' : 'Save profile'}</Button>
+          {message && <p className="success-message" role="status">{message}</p>}
+          {profileError && <p className="form-error" role="alert">{profileError}</p>}
+        </div>
         </fieldset>
       </section>
       <section>
@@ -154,8 +158,6 @@ export function ProfileEdit() {
         {skillMessage && <p className="success-message" role="status">{skillMessage}</p>}
         {skillError && <p className="form-error" role="alert">{skillError}</p>}
       </section>
-      {message && <p className="success-message" role="status">{message}</p>}
-      {profileError && <p className="form-error" role="alert">{profileError}</p>}
     </form>
     <TeamContactSettings />
     <ConnectedProfiles profile={savedProfile} onSkillsChanged={updateSavedSkills} profileDirty={dirty}

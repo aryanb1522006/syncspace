@@ -2,14 +2,15 @@
 
 Base URL: `http://localhost:4000/api`
 
-Authenticated endpoints expect `Authorization: Bearer <token>`. Responses use JSON except for PDF uploads. Validation and authorization errors share the same shape:
+Fetch `GET /api/openapi.json` on the API host for the machine-readable OpenAPI 3.1 contract. It is public. The contract uses the origin serving the document and the `/api` base path. Its examples contain synthetic values.
+
+Authenticated endpoints expect `Authorization: Bearer <token>`. Most responses use JSON. The contract also describes provider redirects, PDF downloads, multipart imports, and text metrics. Validation and authorization errors include an `error.message` field and may include details.
 
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request validation failed",
-    "details": []
+    "message": "Validation failed",
+    "details": { "formErrors": [], "fieldErrors": { "name": ["Enter a longer name"] } }
   }
 }
 ```
@@ -50,27 +51,23 @@ curl -X PUT http://localhost:4000/api/students/1 \
   -H "Content-Type: application/json" \
   -d '{"bio":"Frontend engineer interested in climate tools.","interests":["Climate Tech"],"availabilityHoursPerWeek":12}'
 
-curl -X POST http://localhost:4000/api/students/1/resume \
-  -H "Authorization: Bearer $TOKEN" \
-  -F "resume=@resume.pdf"
-
 curl -X PUT http://localhost:4000/api/students/1/skills \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"skills":[{"skillId":3,"proficiency":5},{"skillId":2,"proficiency":4}]}'
 ```
 
-Resume upload returns proposed skill matches. The client presents them for review and only persists the selected list through the skills endpoint.
+Students can add canonical skills manually and review suggestions from public GitHub activity or a LinkedIn ZIP/CSV export. The separate LinkedIn sign-in integration lets students apply their name, profile photo, or both. A new résumé upload returns HTTP 410. Existing private PDFs can be downloaded by their owner with `GET /api/students/:id/resume`.
 
 Teammate profiles expose campus collaboration fields such as department, bio, interests, availability, and skills to authenticated users in the same college. Email is included only for the profile owner, a project creator, or accepted collaborators who share a team with that person.
 
 ## Projects and recommendations
 
 ```bash
-curl "http://localhost:4000/api/projects?domain=Climate%20Tech&skill=React&commitmentMax=12" \
+curl "http://localhost:4000/api/projects?domain=Climate%20Tech&skill=React" \
   -H "Authorization: Bearer $TOKEN"
 
-curl http://localhost:4000/api/recommendations/projects \
+curl "http://localhost:4000/api/recommendations/projects?skill=React&domain=Climate%20Tech&sort=deadline&limit=6" \
   -H "Authorization: Bearer $TOKEN"
 
 curl -X POST http://localhost:4000/api/projects/1/apply \
@@ -79,6 +76,8 @@ curl -X POST http://localhost:4000/api/projects/1/apply \
 curl http://localhost:4000/api/applications \
   -H "Authorization: Bearer $TOKEN"
 ```
+
+Discover filters the full eligible catalog before the result limit. `skill` matches a skill name or category substring and `domain` matches a domain exactly, both case-insensitively. The `domains` response lists all eligible domains independently of the active filters. `sort=match` is the default. Use `sort=deadline` for the earliest deadline first.
 
 Project owners can inspect applicants and rank candidates who complement the current team:
 
@@ -126,7 +125,7 @@ curl -X PUT http://localhost:4000/api/notifications/3/read \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-The browser client polls notifications; no WebSocket service is required for the MVP.
+The browser client polls notifications. Workspace task updates use Socket.IO, with a REST refresh fallback when the socket is disconnected.
 
 ## Personal project administration
 

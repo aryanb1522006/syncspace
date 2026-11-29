@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/Button.jsx';
 import { GoogleSignInButton, googleSignInConfigured } from '../components/GoogleSignInButton.jsx';
-import { Logo } from '../components/Logo.jsx';
+import { AuthLayout } from '../components/AuthLayout.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const passwordAuthEnabled = (import.meta.env.VITE_PASSWORD_AUTH_ENABLED ?? 'true') !== 'false';
@@ -27,10 +27,9 @@ export function Register() {
     try { await register({ ...form, year: Number(form.year) }); finish(); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
-  return <main className="auth-page">
-    <div className="auth-brand auth-brand--register"><Logo /><div className="auth-orbits"><i /><i /><i /></div><h1>Bring your skills. Find the gap you can fill.</h1><p>One verified account lets you join a team or lead your own.</p></div>
-    <div className="auth-form-wrap"><form className="auth-form auth-form--wide" onSubmit={submit}>
-      <Link className="back-link" to="/">← Back home</Link><h2>Sign up now</h2><p>Continue with your Thapar Google account, then complete your profile.</p>
+  return <AuthLayout title="Bring your skills. Find the gap you can fill." copy="One verified account lets you join a team or lead your own.">
+    <form className="auth-form auth-form--wide" onSubmit={submit}>
+      <h2>Sign up now</h2><p>Continue with your Thapar Google account, then complete your profile.</p>
       <GoogleSignInButton onAuthenticated={finish} onError={setError} />
       {googleSignInConfigured && passwordAuthEnabled && <div className="auth-divider"><span>or create a password account</span></div>}
       {passwordAuthEnabled && <>
@@ -41,6 +40,6 @@ export function Register() {
       {!googleSignInConfigured && !passwordAuthEnabled && <p className="form-error" role="alert">No sign-up method is configured.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="auth-switch">Already have an account? <Link to={`/login${params.toString() ? `?${params.toString()}` : ''}`}>Sign in</Link></p>
-    </form></div>
-  </main>;
+    </form>
+  </AuthLayout>;
 }

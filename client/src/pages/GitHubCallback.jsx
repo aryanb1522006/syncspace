@@ -23,8 +23,11 @@ export function GitHubCallback() {
     catch (reason) { setError(reason.message); setParams({}, { replace: true }); return; }
     setParams({}, { replace: true });
     api.githubExchange(completion.code, completion.state, completion.verifier)
-      .then(({ reviewIds } = {}) => {
-        const message = reviewIds?.length ? 'GitHub connected. Review your detected skills below.' : 'GitHub connected.';
+      .then(({ reviewIds, initialSyncFailed, github } = {}) => {
+        let message = 'GitHub connected.';
+        if (github?.connection?.status === 'revoked') message = 'Reconnect GitHub to finish your first sync.';
+        else if (initialSyncFailed) message = 'GitHub connected. First sync failed. Use Sync now to retry.';
+        else if (reviewIds?.length) message = 'GitHub connected. Review your detected skills below.';
         navigate('/profile', { replace: true, state: { message } });
       })
       .catch((reason) => setError(reason.message))

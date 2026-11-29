@@ -26,7 +26,32 @@ The pilot cannot be considered ready unless all of these negative cases pass:
 - one college cannot read another college's project/member records;
 - a non-admin cannot access `/api/admin/*` even if the client route is guessed;
 - an admin cannot delete across tenants or without exact title plus a durable reason;
-- an uploaded non-PDF/oversized resume is rejected.
+- a new résumé upload returns HTTP 410 and an existing private résumé requires its owner.
+
+## Local release check and load rehearsal
+
+The local evaluation checks passed 151 backend tests with PostgreSQL and no skips, 57 frontend tests, the production client build, and the API smoke journey. A fresh PostgreSQL 17.10 database applied all 18 migrations. The OpenAPI response matched the mounted routes and passed the OpenAPI Initiative's 3.1 schema validation.
+
+The load rehearsal ran on a Windows host with Node 22.15.0 and a disposable PostgreSQL 17.10 Docker instance. App and load generator shared the host. Four seeded projects were backfilled using the hashing provider, and the test account had two eligible recommendations. The workload sent an equal mix of readiness, authenticated project list, and authenticated recommendations requests. A fixture login and one warm-up per route preceded measurement.
+
+| Concurrent requests | Requests | Requests/s | p50 (ms) | p95 (ms) | p99 (ms) | Other errors | HTTP 429 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 60 | 82.70 | 11.68 | 20.96 | 34.61 | 0 | 0 |
+| 4 | 120 | 164.24 | 19.35 | 47.70 | 54.70 | 0 | 0 |
+| 8 | 240 | 296.04 | 22.39 | 50.52 | 61.98 | 0 | 0 |
+
+All 420 measured requests returned HTTP 200. Results describe a small, warmed, local catalog with hashing. Production, transformer latency, and capacity under sustained load require their own measurements.
+
+To repeat the test, point the server at a disposable local database, set `EMBEDDING_PROVIDER=hashing`, and enable local password sign-in. From the workspace root, run:
+
+```sh
+pnpm db:migrate
+pnpm db:seed
+pnpm --filter @syncspace/server db:backfill:embeddings
+pnpm dev:server
+```
+
+In a second terminal, run `pnpm --filter @syncspace/server load:api`. The script targets `http://127.0.0.1:4000/api` by default and accepts an alternate loopback URL in `API_BASE_URL`. It prints aggregate and per-route JSON, including latency percentiles, error counts, and rate-limit responses. Run the full matrix against a fresh process or rate-limit window for comparable numbers.
 
 ## 50-student pilot protocol
 
@@ -77,6 +102,12 @@ Use a pseudonymous participant code (`P01`–`P50`) and record only:
 | one_sentence_feedback | remove names, emails, and project-sensitive text |
 
 Do not export access tokens, emails, resume text, database URLs, or storage object keys. Aggregate results before including them in the final report.
+
+### Compare hybrid ranking with skill overlap
+
+For each consenting participant, freeze an eligible project set and one profile snapshot before ranking. Compute both rankings over that same set using the API's skill-overlap score and hybrid final score, with the same tie-break rule. Ask the participant to mark each project in the randomized union of the two top-five lists as relevant or irrelevant. Hide the ranking method and score during judgment.
+
+Report the fraction of each list judged relevant, the paired difference per participant, the number of participants, and how often semantic similarity was unavailable. Record applications and team formation separately as pilot outcomes. To attribute those outcomes to a ranker, assign participants randomly to one default ranking and compare the two groups. Keep the datasets pseudonymous and record the deployed version and scoring weights.
 
 ## Evaluation reporting
 

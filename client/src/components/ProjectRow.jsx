@@ -30,8 +30,10 @@ export function ProjectRow({ project, defaultOpen = false }) {
       </div>
       <div className="score-ring" style={{ '--score': `${displayScore * 3.6}deg` }}><strong>{displayScore}%</strong><span>match</span></div>
       <dl><div><dt>{project.memberCount} of {project.teamSize}</dt><dd>team</dd></div><div><dt>{date}</dt><dd>deadline</dd></div></dl>
-      <Button to={`/projects/${project.id}`} variant={project.domain === 'Climate Tech' ? 'primary' : project.domain === 'EdTech' ? 'lavender' : 'coral'}>View project</Button>
-      <button className="chevron" onClick={() => setOpen((value) => !value)} aria-label={`${open ? 'Hide' : 'Show'} match breakdown`} aria-expanded={open}><ChevronDown /></button>
+      <div className="project-row__actions">
+        <Button to={`/projects/${project.id}`} variant="secondary">View project</Button>
+        <button className="chevron" type="button" onClick={() => setOpen((value) => !value)} aria-label={`${open ? 'Hide' : 'Show'} match breakdown`} aria-expanded={open}><ChevronDown aria-hidden="true" /></button>
+      </div>
     </div>
     {open && <>
       <MatchBreakdown match={project.match} domain={project.domain} recommendation={recommendation} />

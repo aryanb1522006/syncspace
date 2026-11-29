@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateEmbedding } from '../src/services/embeddingService.js';
-import { differentiateProjects, findSimilarProjectPairs, groupSimilarProjectsByProjectId } from '../src/services/similarProjectsService.js';
+import { differentiateProjects, findSimilarProjectPairs, findSimilarProjectsFor, groupSimilarProjectsByProjectId } from '../src/services/similarProjectsService.js';
+
+test('a returned project gets compatible similar projects even when they were outside the result limit', () => {
+  const anchor = { id: 1, title: 'Anchor', descriptionEmbedding: [1, 0], embeddingModel: 'model-a' };
+  const compatible = { ...anchor, id: 2, title: 'Compatible' };
+  const incompatible = { ...anchor, id: 3, embeddingModel: 'model-b' };
+  const unrelated = { ...anchor, id: 4, descriptionEmbedding: [0, 1] };
+  const result = findSimilarProjectsFor(anchor, [anchor, compatible, incompatible, unrelated], 0.8);
+  assert.deepEqual(result.map((project) => project.projectId), [2]);
+  assert.equal(result[0].differences.focus.firstTitle, 'Anchor');
+  assert.equal(result[0].differences.focus.secondTitle, 'Compatible');
+});
 
 async function project(id, { title, description, domain, skills, ownerName, teamSize, memberCount, deadline }) {
   return {

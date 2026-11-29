@@ -32,7 +32,7 @@ The detailed system boundaries and data model are in [docs/architecture.md](docs
 
 ## Quick start: interactive demo
 
-The client defaults to demo mode, so the complete interface can be explored without PostgreSQL.
+The client defaults to demo mode during development (`vite`), so the complete interface can be explored without PostgreSQL. Production builds default to the live API; set `VITE_DEMO_MODE=true` to build a demo.
 
 ```bash
 pnpm install
@@ -84,7 +84,7 @@ cosineScore = max(0, cosine(student profile embedding, project description embed
 finalScore  = SKILL_SCORE_WEIGHT × skillScore + COSINE_SCORE_WEIGHT × cosineScore   (default 0.5 / 0.5)
 ```
 
-Required skills carry more weight than preferred skills. The response also includes the skills already covered, the student's skill gaps, and eligibility reasons. Teammate ranking favors candidates who add skills the current team still lacks, while retaining the same availability and interest signals. The pure scoring module is isolated from PostgreSQL so it can be audited and unit-tested directly.
+Required skills carry more weight than preferred skills. When either embedding is unavailable or the models differ, the headline score uses skill overlap alone. The response also includes the skills already covered, the student's skill gaps, and eligibility reasons. Teammate ranking favors candidates who add skills the current team still lacks, using availability to break ties. The pure scoring module is isolated from PostgreSQL so it can be audited and unit-tested directly.
 
 ## Commands
 

@@ -50,7 +50,7 @@ SyncSpace addresses the gap with a deployable web application scoped to Thapar. 
 ### Included
 
 - verified institutional authentication and one-account navigation;
-- student profile, skills, interests, availability, and PDF resume extraction;
+- student profile, interests, availability, manual skills, and reviewed GitHub and LinkedIn skill suggestions;
 - project creation, editing, deletion, discovery, and explainable ranking;
 - applications, owner accept/reject controls, notifications, and team creation;
 - creator/collaborator contact cards and protected member profiles;

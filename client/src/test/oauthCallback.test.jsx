@@ -3,7 +3,6 @@ import { HashRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from '../App.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
-import { ThemeProvider } from '../context/ThemeContext.jsx';
 import { api } from '../api/resources.js';
 import { oauthCallbackRoute } from '../api/providerConnection.js';
 
@@ -14,7 +13,7 @@ function show(url) {
   window.history.replaceState({}, '', url);
   const target = oauthCallbackRoute(window.location);
   if (target) window.history.replaceState({}, '', target);
-  render(<HashRouter><ThemeProvider><AuthProvider><App /></AuthProvider></ThemeProvider></HashRouter>);
+  render(<HashRouter><AuthProvider><App /></AuthProvider></HashRouter>);
 }
 
 it('bridges the documented normal callback into HashRouter and sends the initiating browser proof once', async () => {
@@ -33,6 +32,20 @@ it('does not exchange a callback from a different browser', async () => {
   show('/#/integrations/github/callback?code=fixture-code&state=fixture-state&requestId=missing');
   expect(await screen.findByText('Start the connection again from your profile in this browser.')).toBeVisible();
   expect(exchange).not.toHaveBeenCalled();
+});
+
+it('returns to the profile with a retry when GitHub connects but the first scan fails', async () => {
+  const id = '33333333-3333-4333-8333-333333333333';
+  const github = { configured: true, connection: { username: 'student', profileUrl: 'https://github.com/student', status: 'active', lastSyncError: 'GitHub request failed (503)' } };
+  const result = { github, linkedin: { connection: null }, skills: [], reviewIds: [], initialSyncFailed: true };
+  vi.spyOn(api, 'githubExchange').mockResolvedValue(result);
+  vi.spyOn(api, 'integrations').mockResolvedValue(result);
+  sessionStorage.setItem(`syncspace-oauth:github:${id}`, JSON.stringify({ verifier: 'browser-proof', expiresAt: Date.now() + 60000 }));
+  show(`/#/integrations/github/callback?code=fixture-code&state=fixture-state&requestId=${id}`);
+
+  expect(await screen.findByText('GitHub connected. First sync failed. Use Sync now to retry.')).toBeVisible();
+  expect(screen.getByText('Not synced yet')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
 });
 
 it('completes the LinkedIn hash callback once and removes its code and browser proof', async () => {

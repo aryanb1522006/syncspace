@@ -5,7 +5,6 @@ import App from '../App.jsx';
 import { Landing } from '../pages/ImmersiveLanding.jsx';
 import { ProjectRow } from '../components/ProjectRow.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
-import { ThemeProvider } from '../context/ThemeContext.jsx';
 import { api } from '../api/resources.js';
 
 const project = {
@@ -21,7 +20,7 @@ afterEach(() => { cleanup(); localStorage.clear(); delete document.documentEleme
 function renderApp(path, user) {
   localStorage.setItem('syncspace-user', JSON.stringify(user));
   localStorage.setItem('syncspace-token', `demo-token-${user.role}`);
-  return render(<MemoryRouter initialEntries={[path]}><ThemeProvider><AuthProvider><App /></AuthProvider></ThemeProvider></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 }
 
 function expiredToken() {
@@ -31,17 +30,22 @@ function expiredToken() {
 describe('SyncSpace UI', () => {
   it('renders the exact landing offer and primary action', () => {
     render(<MemoryRouter><AuthProvider><Landing /></AuthProvider></MemoryRouter>);
-    expect(screen.getByRole('heading', { level: 1, name: /Your skills already have.*a project waiting.*Just ask\./i })).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'Search projects by skill' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: /Three steps, no cold DMs/i })).toBeVisible();
-    expect(screen.getByText('Project queries')).toBeVisible();
-    expect(screen.getAllByText('INDEX[0]').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: /Find your people.*Build something.*real\./i })).toBeVisible();
+    const landing = within(screen.getByRole('main'));
+    expect(landing.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(landing.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register?intent=join');
+    expect(landing.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(landing.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'How SyncSpace works' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Ask, then apply' })).toBeVisible();
+    expect(screen.getByText('Campus project matching')).toBeVisible();
+    expect(screen.queryByText(/INDEX\[0\]|UCS503/)).toBeNull();
   });
 
   it('clears an expired stored session and asks the user to sign in again', async () => {
     localStorage.setItem('syncspace-user', JSON.stringify({ id: 1, email: 'isha@northstar.edu', role: 'student' }));
     localStorage.setItem('syncspace-token', expiredToken());
-    render(<MemoryRouter initialEntries={['/dashboard']}><ThemeProvider><AuthProvider><App /></AuthProvider></ThemeProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/dashboard']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Your session expired. Sign in again to continue.');
     expect(localStorage.getItem('syncspace-token')).toBeNull();
@@ -49,41 +53,19 @@ describe('SyncSpace UI', () => {
   });
 
   it('returns an unauthenticated visitor to the requested project after login', async () => {
-    render(<MemoryRouter initialEntries={['/projects/1']}><ThemeProvider><AuthProvider><App /></AuthProvider></ThemeProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/projects/1']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'GreenGrid' })).toBeVisible();
   });
 
-  it('searches the landing project catalogue by a real skill', async () => {
-    render(<MemoryRouter><AuthProvider><Landing /></AuthProvider></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'React' }));
-    expect(await screen.findByRole('link', { name: /GreenGrid.*React/i })).toHaveAttribute('href', '/register?intent=join&project=1&skill=React');
-    expect(screen.getByRole('link', { name: /View matching projects in Discover/i })).toHaveAttribute('href', '/register?intent=join&skill=React');
-    expect(screen.queryByText('CampusCart')).not.toBeInTheDocument();
-  });
-
-  it('shows a clear landing empty state when no project uses a skill', async () => {
-    render(<MemoryRouter><AuthProvider><Landing /></AuthProvider></MemoryRouter>);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search projects by skill' }), { target: { value: 'Rust' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Find match' }));
-    expect(await screen.findByText('No project exists with “Rust” right now.')).toBeVisible();
-    expect(screen.queryByRole('link', { name: /View matching projects in Discover/i })).not.toBeInTheDocument();
-  });
-
-  it('never hides critical landing content when optional motion APIs are unavailable', () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-    const view = render(<MemoryRouter><AuthProvider><Landing /></AuthProvider></MemoryRouter>);
-
-    try {
-      expect(screen.getByRole('banner')).not.toHaveStyle({ opacity: '0' });
-      expect(screen.getByRole('heading', { level: 1 })).not.toHaveStyle({ opacity: '0' });
-      expect(view.container.querySelector('.hybrid-network')).not.toHaveStyle({ opacity: '0' });
-    } finally {
-      view.unmount();
-      window.matchMedia = originalMatchMedia;
-    }
+  it('sends signed-in visitors from the landing page to Discover', async () => {
+    renderApp('/', { id: 1, email: 'isha@northstar.edu', role: 'student' });
+    const dashboard = screen.getByRole('link', { name: 'Open dashboard' });
+    expect(dashboard).toHaveAttribute('href', '/dashboard');
+    expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument();
+    fireEvent.click(dashboard);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Discover projects' })).toBeVisible();
   });
 
   it('renders a transparent match breakdown', () => {
@@ -93,9 +75,23 @@ describe('SyncSpace UI', () => {
     expect(screen.getByText('45/50')).toBeVisible();
   });
 
+  it('keeps every domain available while Discover skill results are filtered', async () => {
+    renderApp('/dashboard?skill=PostgreSQL', { id: 1, email: 'isha@northstar.edu', role: 'student' });
+    expect(await screen.findByRole('heading', { name: 'StudyCircle' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'GreenGrid' })).not.toBeInTheDocument();
+    const domain = screen.getByRole('combobox', { name: 'Filter by domain' });
+    expect(within(domain).getByRole('option', { name: 'Climate Tech' })).toBeInTheDocument();
+
+    fireEvent.change(domain, { target: { value: 'Climate Tech' } });
+    expect(await screen.findByRole('heading', { name: 'No projects match these filters' })).toBeVisible();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter by skill' }), { target: { value: '' } });
+    expect(await screen.findByRole('heading', { name: 'GreenGrid' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'StudyCircle' })).not.toBeInTheDocument();
+  });
+
   it('shows any authenticated creator their live project management surface', async () => {
     renderApp('/projects/mine', { id: 4, email: 'arjun@northstar.edu', role: 'owner', profile: { id: 4, name: 'Arjun Rao' } });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Build the right team' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'My projects' })).toBeVisible();
     expect(screen.getAllByRole('link', { name: /create project/i }).length).toBeGreaterThan(0);
     expect(await screen.findAllByRole('link', { name: /review applications/i })).not.toHaveLength(0);
     expect(screen.getAllByRole('link', { name: 'Discover' }).length).toBeGreaterThan(0);
@@ -106,6 +102,8 @@ describe('SyncSpace UI', () => {
     expect(screen.queryByRole('link', { name: 'Create a project' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Edit' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Delete GreenGrid' })).toBeVisible();
+    const greenGridCard = screen.getByRole('heading', { name: 'GreenGrid' }).closest('article');
+    expect(within(greenGridCard).getByText('open', { exact: true })).toBeVisible();
   });
 
   it('adds and removes skills without ratings while preserving existing internal values and profile edits', async () => {
@@ -214,7 +212,7 @@ describe('SyncSpace UI', () => {
     expect(screen.queryByText('Abusive or insulting language is blocked.')).not.toBeInTheDocument();
   });
 
-  it('opens Discover with the landing skill filter applied', async () => {
+  it('opens Discover with a skill filter from the URL', async () => {
     renderApp('/dashboard?skill=Machine%20Learning', { id: 1, email: 'isha@northstar.edu', role: 'student', profileId: 1, profile: { id: 1, name: 'Isha Mehta' } });
     expect(await screen.findByRole('heading', { level: 1, name: 'Projects using “Machine Learning”' })).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Filter by skill' })).toHaveValue('Machine Learning');

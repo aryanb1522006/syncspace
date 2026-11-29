@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { demoMode } from '../api/resources.js';
 import { Button } from '../components/Button.jsx';
 import { GoogleSignInButton, googleSignInConfigured } from '../components/GoogleSignInButton.jsx';
-import { Logo } from '../components/Logo.jsx';
+import { AuthLayout } from '../components/AuthLayout.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const passwordAuthEnabled = (import.meta.env.VITE_PASSWORD_AUTH_ENABLED ?? 'true') !== 'false';
@@ -34,10 +34,9 @@ export function Login() {
     try { await login(form); finish(); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
-  return <main className="auth-page">
-    <div className="auth-brand"><Logo /><div className="auth-orbits"><i /><i /><i /></div><h1>Good teams start with complementary skills.</h1><p>Find projects worth your time, then see exactly why they fit.</p></div>
-    <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}>
-      <Link className="back-link" to="/">← Back home</Link><h2>Welcome back</h2><p>Use one account to join projects and post your own ideas.</p>
+  return <AuthLayout title="Good teams start with complementary skills." copy="Find projects worth your time, then see exactly why they fit.">
+    <form className="auth-form" onSubmit={submit}>
+      <h2>Welcome back</h2><p>Use one account to join projects and post your own ideas.</p>
       {location.state?.sessionExpired && <p className="auth-session-notice" role="status">Your session expired. Sign in again to continue.</p>}
       <GoogleSignInButton onAuthenticated={finish} onError={setError} />
       {googleSignInConfigured && passwordAuthEnabled && <div className="auth-divider"><span>or use password</span></div>}
@@ -50,6 +49,6 @@ export function Login() {
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="auth-switch">New to SyncSpace? <Link to={`/register${params.toString() ? `?${params.toString()}` : ''}`}>Create an account</Link></p>
       {demoMode && passwordAuthEnabled && <div className="demo-note"><strong>Demo accounts</strong><span>Student: isha@northstar.edu</span><span>Owner: arjun@northstar.edu</span><span>Password: demo1234</span></div>}
-    </form></div>
-  </main>;
+    </form>
+  </AuthLayout>;
 }

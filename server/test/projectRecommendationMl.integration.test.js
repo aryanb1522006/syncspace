@@ -1,6 +1,9 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import request from 'supertest';
+import { app } from '../src/app.js';
 import { pool, query } from '../src/config/db.js';
+import { integrationFixture } from '../test-fixtures/integrationHarness.js';
 import {
   backfillProjectDerivedFields,
   createProject,
@@ -12,6 +15,45 @@ const enabled = process.env.RUN_DB_TESTS === 'true';
 
 after(async () => {
   await pool.end();
+});
+
+test('Discover filters and sorts the eligible catalog before taking the top results', { skip: !enabled }, async () => {
+  const fixture = await integrationFixture();
+  try {
+    const { rows: [rareSkill] } = await query("SELECT id, category FROM skills WHERE name = 'PostgreSQL'");
+    const bestMatches = [fixture.project, ...await Promise.all(Array.from({ length: 5 }, fixture.makeProject))];
+    await query(
+      `INSERT INTO project_skills (project_id, skill_id, importance)
+       SELECT id, $2, 'required' FROM unnest($1::bigint[]) AS ids(id) ON CONFLICT DO NOTHING`,
+      [bestMatches.map(({ id }) => id), fixture.skill.id]
+    );
+    const [later, earlier] = await Promise.all([fixture.makeProject(), fixture.makeProject()]);
+    await query(
+      "UPDATE projects SET domain = 'Data Systems', deadline = NOW() + INTERVAL '1 day' * CASE WHEN id = $1 THEN 1 ELSE 2 END WHERE id IN ($1, $2)",
+      [earlier.id, later.id]
+    );
+    await query(
+      `INSERT INTO project_skills (project_id, skill_id, importance)
+       SELECT id, $2, 'required' FROM unnest($1::bigint[]) AS ids(id)`,
+      [[earlier.id, later.id], rareSkill.id]
+    );
+    const discover = (params = {}) => request(app).get('/api/recommendations/projects')
+      .set('Authorization', 'Bearer ' + fixture.candidate.token).query(params);
+    const unfiltered = await discover().expect(200);
+    assert.equal(unfiltered.body.recommendations.length, 6);
+    assert.ok(unfiltered.body.recommendations.every(({ domain }) => domain === 'Web'));
+
+    const filtered = await discover({ domain: ' data systems ', skill: 'POSTGRES', sort: 'deadline', limit: 1 }).expect(200);
+    assert.deepEqual(filtered.body.recommendations.map(({ id }) => Number(id)), [Number(earlier.id)]);
+    assert.deepEqual(filtered.body.domains, ['Data Systems', 'Web']);
+    const category = await discover({ domain: 'DATA SYSTEMS', skill: rareSkill.category }).expect(200);
+    assert.equal(category.body.recommendations.length, 2);
+    const empty = await discover({ skill: 'nobody uses this skill' }).expect(200);
+    assert.deepEqual(empty.body, { recommendations: [], domains: ['Data Systems', 'Web'] });
+    await discover({ sort: 'invalid' }).expect(400);
+  } finally {
+    await fixture.cleanup();
+  }
 });
 
 test('creating a project generates and stores an embedding and summary from the original description', { skip: !enabled }, async () => {

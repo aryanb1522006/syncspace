@@ -9,6 +9,7 @@
     "test": "node --test",
     "test:coverage": "node --test --experimental-test-coverage",
     "smoke:api": "node scripts/smoke-api.js",
+    "load:api": "node scripts/load-api.js",
     "db:migrate": "node src/config/migrate.js",
     "db:seed": "node seed/index.js",
     "db:backfill:embeddings": "node scripts/backfill-project-embeddings.js",
@@ -35,7 +36,7 @@
     "zod": "^4.0.15"
   },
   "optionalDependencies": {
-    "@xenova/transformers": "^2.17.2"
+    "@huggingface/transformers": "^3.8.1"
   },
   "devDependencies": {
     "supertest": "^7.1.4"

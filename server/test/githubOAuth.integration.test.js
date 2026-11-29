@@ -20,6 +20,7 @@ test('GitHub callback, PKCE, browser binding, one-time state and identity isolat
   const f = await integrationFixture();
   const originalFetch = global.fetch;
   let expectedChallenge;
+  let firstSync = true;
   global.fetch = async (url, options) => {
     if (url === 'https://github.com/login/oauth/access_token') {
       const body = JSON.parse(options.body);
@@ -28,7 +29,10 @@ test('GitHub callback, PKCE, browser binding, one-time state and identity isolat
       return json({ access_token: 'github-fixture-secret', scope: '' });
     }
     if (url === 'https://api.github.com/user') return json({ id: 100000 + Number(f.candidate.id), login: 'fixture', html_url: 'https://github.com/fixture' });
-    if (url.includes('/users/fixture/repos')) return json([{ full_name: 'fixture/campus-tools', size: 12 }]);
+    if (url.includes('/users/fixture/repos')) {
+      if (firstSync) { firstSync = false; return json({}, 503); }
+      return json([{ full_name: 'fixture/campus-tools', size: 12 }]);
+    }
     if (url.endsWith('/repos/fixture/campus-tools/languages')) return json({ Python: 1000 });
     if (url.endsWith('/repos/fixture/campus-tools/contents/')) return json([]);
     if (url.endsWith('/repos/fixture/campus-tools/readme')) return new Response(null, { status: 404 });
@@ -54,7 +58,11 @@ test('GitHub callback, PKCE, browser binding, one-time state and identity isolat
     assert.ok(!callback.headers.location.includes('test-github-secret'));
     await exchange(flow, f.owner).expect(403);
     await exchange({ ...flow, verifier: randomBytes(32).toString('base64url') }).expect(403);
-    const success = await exchange(flow).expect(200);
+    const connection = await exchange(flow).expect(200);
+    assert.equal(connection.body.initialSyncFailed, true);
+    assert.equal(connection.body.github.connection.status, 'active');
+    assert.match(connection.body.github.connection.lastSyncError, /GitHub request failed/);
+    const success = await auth(request(app).post('/api/integrations/github/sync')).expect(200);
     assert.equal(success.body.github.connection.username, 'fixture');
     const detected = success.body.skills.find((skill) => skill.name === 'Python');
     const skillId = Number(detected.skillId);

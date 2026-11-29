@@ -9,7 +9,7 @@ The team uses small vertical increments. A story is complete only when its user-
 | Priority | Story/epic | State | Evaluation evidence |
 |---|---|---|---|
 | P0 | Verified one-account identity and tenant boundary | Implemented; production configuration to recheck | Auth/domain tests and migration 005 |
-| P0 | Profile, manual skills, resume-assisted suggestions | Implemented | Storage/extraction tests and responsive UI |
+| P0 | Profile, manual skills, and reviewed provider suggestions | Implemented | GitHub and LinkedIn integration tests, LinkedIn photo tests, responsive profile UI |
 | P0 | Project discovery and explainable ranking | Implemented | Pure scoring tests and visible breakdown |
 | P0 | Publish, edit, close, and delete an owned project | Implemented | API ownership tests and lifecycle UI |
 | P0 | Apply, track, accept/reject, and enforce capacity | Implemented | Team-workflow and SQL integration tests |

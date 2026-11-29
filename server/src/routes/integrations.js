@@ -64,7 +64,8 @@ const decisionSchema = z.object({
   proficiency: z.coerce.number().int().min(1).max(5).optional()
 }).strict();
 const visibilitySchema = z.object({
-  evidenceIds: z.array(z.coerce.number().int().positive()).min(1).max(200),
+  // One skill can include evidence from both providers.
+  evidenceIds: z.array(z.coerce.number().int().positive()).min(1).max(1000),
   visibility: z.enum(['private', 'team', 'college'])
 }).strict();
 const reviewSchema = z.object({

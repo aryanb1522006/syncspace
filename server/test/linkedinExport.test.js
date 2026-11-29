@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { strToU8, zipSync } from 'fflate';
-import { csvRecords, parseCsv, parseLinkedInExport } from '../src/services/linkedinExport.js';
+import { csvRecords, parseCsv, parseLinkedInExport, parseLinkedInUpload, previewLinkedInUpload } from '../src/services/linkedinExport.js';
 import { dictionary } from '../test-fixtures/skillDictionary.js';
 
 const exportZip = (files) => Buffer.from(zipSync(Object.fromEntries(
@@ -53,4 +53,17 @@ test('non-ZIP uploads and exports without relevant data are rejected with guidan
   assert.throws(() => parseLinkedInExport(Buffer.from('Name\nPython\n'), dictionary), (error) => error.status === 400 && /ZIP file from LinkedIn/.test(error.message));
   assert.throws(() => parseLinkedInExport(Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]), dictionary), (error) => error.status === 400);
   assert.throws(() => parseLinkedInExport(exportZip({ 'Connections.csv': 'First Name\nPriya\n' }), dictionary), (error) => error.status === 422);
+});
+
+test('a renamed, malformed, or empty CSV cannot replace an existing import', () => {
+  assert.throws(() => previewLinkedInUpload(Buffer.from('Skill\nName\n'), 'Skills.csv', dictionary), /skills\.csv needs a Name column/);
+  assert.throws(() => parseLinkedInUpload(Buffer.from('Name\n"Python'), 'Skills.csv', dictionary, ['skills.csv']), /unclosed quoted field/);
+  assert.throws(() => parseLinkedInUpload(Buffer.from('Name\n'), 'Skills.csv', dictionary, ['skills.csv']), /no importable/);
+});
+
+test('preview omits empty sections while keeping valid profile text and evidence', () => {
+  const zip = exportZip({ 'Skills.csv': 'Name\n', 'Positions.csv': '', 'Profile.csv': 'Headline,Summary\nDeveloper,Builds tools' });
+  const { sections } = previewLinkedInUpload(zip, 'linkedin.zip', dictionary);
+  assert.deepEqual(sections.map((section) => section.name), ['profile.csv']);
+  assert.match(sections[0].profileText, /Developer/);
 });

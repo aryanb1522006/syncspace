@@ -11,7 +11,7 @@ This matrix is based on the official [UCS503 semester-project page](https://tiet
 - [ ] Yashika and Rumani must replace their W1 scaffolds with independently written technical entries.
 - [x] `project-proposal/main.tex` follows the required proposal structure and official writing guide.
 - [x] `project-report-prototype-stage/main.tex` is a living implementation/results draft.
-- [x] `project-report-final/` is reserved because the official template is still marked TBA.
+- [x] `project-report-final/main.tex` contains a technical draft and measured local results.
 - [x] `code/README.md` maps the course source folder to the deployed root monorepo without duplicating code.
 - [x] The product has a public deployment URL and a separate academic documentation URL configuration.
 - [x] The team selected the existing `aryanb1522006/syncspace` repository and added the UCS503 master-template structure in place.
@@ -52,4 +52,4 @@ This matrix is based on the official [UCS503 semester-project page](https://tiet
 
 ## Honest status
 
-The repository is academically structured and technically demonstrable, but it is **not yet a completed course submission**. The official team-sheet declaration, two missing institutional emails, first-time Pages activation, completed per-member weekly journals, the controlled pilot, actual measured results, and future TBA report templates remain outstanding. No pilot result is claimed before measurement.
+The local candidate is technically demonstrable. Remaining submission work includes the public OpenAPI URL in the instructor's template, the team-sheet declaration, two institutional emails, Pages activation, individual journals, a deployed rehearsal, and measured pilot outcomes. The report separates local load measurements from pilot and public deployment evidence.

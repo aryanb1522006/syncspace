@@ -26,6 +26,12 @@ const githubOAuthKeys = ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_RED
 const githubOAuthConfigured = githubOAuthKeys.every((key) => process.env[key]?.trim());
 const linkedinOAuthKeys = ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI'];
 const linkedinOAuthConfigured = linkedinOAuthKeys.every((key) => process.env[key]?.trim());
+const resendApiKey = process.env.RESEND_API_KEY?.trim() || null;
+const acceptanceEmailFrom = process.env.ACCEPTANCE_EMAIL_FROM?.trim() || null;
+const acceptanceEmailConfigured = Boolean(resendApiKey && acceptanceEmailFrom);
+if (Boolean(resendApiKey) !== Boolean(acceptanceEmailFrom)) {
+  throw new Error('RESEND_API_KEY and ACCEPTANCE_EMAIL_FROM must be configured together');
+}
 const tokenEncryptionKey = parseEncryptionKey(process.env.TOKEN_ENCRYPTION_KEY);
 const adminEmails = (process.env.ADMIN_EMAILS ?? '')
   .split(',')
@@ -86,6 +92,9 @@ export const env = Object.freeze({
   allowedEmailDomain,
   passwordAuthEnabled,
   adminEmails,
+  resendApiKey,
+  acceptanceEmailFrom,
+  acceptanceEmailConfigured,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   clientOrigins: (process.env.CLIENT_ORIGIN ?? 'http://localhost:5173').split(',').map((origin) => origin.trim()),
   uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
@@ -113,10 +122,10 @@ export const env = Object.freeze({
   // combined recommendation score, and duplicate-project detection.
   // 'hashing' (default): deterministic, offline, dependency-free.
   // 'transformers': real pretrained sentence embeddings via the optional
-  //   '@xenova/transformers' package (requires network access to fetch
+  //   '@huggingface/transformers' package (requires network access to fetch
   //   model weights on first use); falls back to 'hashing' automatically
   //   if unavailable.
-  embeddingProvider: (process.env.EMBEDDING_PROVIDER ?? 'hashing').trim(),
+  embeddingProvider: (process.env.EMBEDDING_PROVIDER ?? (isProduction ? 'transformers' : 'hashing')).trim(),
   embeddingModel: process.env.EMBEDDING_MODEL?.trim() || 'Xenova/all-MiniLM-L6-v2',
   embeddingDimensions: asNumber(process.env.EMBEDDING_DIMENSIONS, 256),
   // Where the optional 'transformers' provider caches downloaded model

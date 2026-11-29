@@ -11,14 +11,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.EMBEDDING_PROVIDER = 'transformers';
+// Always exercise fallback, even with a valid model cached on this machine.
+const transformers = await import('@huggingface/transformers').catch(() => null);
+if (transformers) {
+  transformers.env.allowLocalModels = false;
+  transformers.env.allowRemoteModels = false;
+}
 const { generateEmbedding, getEmbeddingModelName } = await import('../src/services/embeddingService.js');
 
 test('transformers provider never throws and always returns a usable vector, even if the model cannot be loaded (missing package or blocked network)', async () => {
-  // In CI/sandboxed environments this exercises the fallback path (no
-  // Hugging Face network access); with real network access and the
-  // optional @xenova/transformers package installed, this exercises the
-  // real pretrained-model path instead. Either way, callers must never
-  // see a thrown error or a hung promise here.
   const vector = await generateEmbedding('A peer tutoring platform for engineering students');
   assert.ok(Array.isArray(vector));
   assert.ok(vector.length > 0);
@@ -32,7 +33,6 @@ test('getEmbeddingModelName reports the configured transformers model name regar
 test('generateEmbeddingWithModel labels a hashing fallback vector as hashing, not as the transformers model', async () => {
   const { generateEmbeddingWithModel } = await import('../src/services/embeddingService.js');
   const { embedding, model } = await generateEmbeddingWithModel('A peer tutoring platform for engineering students');
-  // MiniLM produces 384-d vectors; the hashing fallback produces EMBEDDING_DIMENSIONS (256 by default).
-  if (embedding.length === 384) assert.equal(model, 'Xenova/all-MiniLM-L6-v2');
-  else assert.equal(model, 'local-hashing-v1');
+  assert.equal(embedding.length, 256);
+  assert.equal(model, 'local-hashing-v1');
 });

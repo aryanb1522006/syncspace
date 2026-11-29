@@ -6,7 +6,7 @@ import { Button } from './Button.jsx';
 import { ProfileAvatar } from './ProfileAvatar.jsx';
 
 const classLabels = {
-  repeated_project_evidence: 'Used in 3+ GitHub repositories',
+  repeated_project_evidence: 'Detected in 3+ GitHub repositories',
   github_detected: 'Detected on GitHub',
   professional_experience: 'From LinkedIn experience',
   self_declared: 'Self-declared on LinkedIn'
@@ -29,7 +29,7 @@ function EvidenceList({ group }) {
     <p>{group.items.length} piece{group.items.length === 1 ? '' : 's'} of evidence</p>
     <ul>{group.items.map((item) => <li key={item.id}>
       <strong>{item.sourceRef}</strong> — {item.evidence}
-      <small>{methodLabels[item.detectionMethod] ?? item.detectionMethod} · {Math.round(item.confidence * 100)}% · verified {formatDate(item.lastVerifiedAt)}</small>
+      <small>{methodLabels[item.detectionMethod] ?? item.detectionMethod} · checked {formatDate(item.lastVerifiedAt)}</small>
     </li>)}</ul>
   </div>;
 }
@@ -38,23 +38,22 @@ function SkillRow({ group, busy, selected, onSelect, onVisibility }) {
   const visibility = group.items.every((item) => item.visibility === group.items[0].visibility) ? group.items[0].visibility : '';
   return <div className="evidence-review__row">
     <div className="evidence-review__choice">
-      {group.status === 'on_profile'
-        ? <strong>{group.name} <small>On your profile</small></strong>
+      {!onSelect
+        ? <strong>{group.name}{group.status === 'on_profile' && <small>On your profile</small>}</strong>
         : <label><input type="checkbox" checked={selected} disabled={busy} onChange={(event) => onSelect(group.skillId, event.target.checked)} />{group.name}
           {group.status === 'rejected' && <small>Previously removed or dismissed</small>}
         </label>}
-      <span className="evidence-review__confidence">{Number((group.confidence * 100).toFixed(1))}% evidence</span>
     </div>
     <details className="evidence-review__details">
       <summary>{classLabels[group.evidenceClass]}</summary>
       <div className="evidence-review__body">
         <EvidenceList group={group} />
-        <div className="evidence-review__actions">
+        {group.skillId && <div className="evidence-review__actions">
           <label>Evidence visible to<select aria-label={`${group.name} evidence visibility`} value={visibility} disabled={busy} onChange={(event) => onVisibility(group, event.target.value)}>
             {!visibility && <option value="">Mixed</option>}
             {Object.entries(visibilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
-        </div>
+        </div>}
       </div>
     </details>
   </div>;
@@ -71,7 +70,7 @@ function SkillReview({ skills, busy, saving, onSave, onVisibility }) {
 
   return <section className="evidence-review" aria-labelledby="skill-evidence-title">
     <h3 id="skill-evidence-title">Skill evidence</h3>
-    <p className="connected-profiles__note">Choose which skills to add. New skills with more than 10% evidence from a source are preselected.</p>
+    <p className="connected-profiles__note">Choose which skills to add. Suggestions with stronger evidence are preselected. Open the source details to see why a skill was suggested.</p>
     {candidates.map((group) => <SkillRow key={group.skillId} group={group} busy={busy} selected={isSelected(group)} onSelect={select} onVisibility={onVisibility} />)}
     {existing.length > 0 && <details className="evidence-review__group">
       <summary>Already on your profile <small>{existing.length}</small></summary>
@@ -131,7 +130,7 @@ export function ConnectedProfiles({ profile, onSkillsChanged, onProfileUpdated, 
       if (skillsChanged) await onSkillsChanged?.(next.profileSkills);
     } catch (reason) {
       setError(reason.message);
-      if (reason.status === 409 && actionName === 'skill-review') {
+      if (actionName === 'github-sync' || (reason.status === 409 && actionName === 'skill-review')) {
         const latest = await api.integrations().catch(() => null);
         if (latest) setState(latest);
       }
@@ -161,6 +160,10 @@ export function ConnectedProfiles({ profile, onSkillsChanged, onProfileUpdated, 
   const selectedFields = detailFields.filter((field) => availableFields.includes(field));
   const detailsComplete = account && availableFields.length === 0;
   const reviewIds = state.reviewIds ?? [];
+  const savedEvidence = state.savedEvidence ?? [];
+  const previousSections = linkedin?.importSections;
+  const replacedSections = previousSections?.filter((name) => sections.includes(name));
+  const removedSections = previousSections?.filter((name) => !sections.includes(name));
 
   const connectProvider = async (provider) => {
     setBusy(true); setError('');
@@ -219,7 +222,7 @@ export function ConnectedProfiles({ profile, onSkillsChanged, onProfileUpdated, 
         {!state.github.configured && !github && <p className="connected-profiles__note">GitHub connection is unavailable right now.</p>}
         {github
           ? <>
-            <div className="source-card__identity"><div><a href={github.profileUrl} target="_blank" rel="noreferrer">@{github.username}</a><small>{github.status === 'revoked' ? 'Reconnect to resume syncing.' : `Synced ${formatDate(github.lastSyncedAt)}`}</small></div></div>
+            <div className="source-card__identity"><div><a href={github.profileUrl} target="_blank" rel="noreferrer">@{github.username}</a><small>{github.status === 'revoked' ? 'Reconnect to resume syncing.' : github.lastSyncedAt ? `Synced ${formatDate(github.lastSyncedAt)}` : 'Not synced yet'}</small></div></div>
             {github.status === 'active' && <p>Sync your public repositories to review detected skills.</p>}
             {github.lastSyncError && <p className="form-error">{github.lastSyncError}</p>}
             <div className="source-card__actions">
@@ -280,7 +283,14 @@ export function ConnectedProfiles({ profile, onSkillsChanged, onProfileUpdated, 
         </div>
         {upload && <div className="source-card__confirm">
           <h4>Review {upload.file.name}</h4>
-          <p>Confirming replaces the previous LinkedIn import with the selected sections. New evidence is private, and existing evidence keeps its visibility.</p>
+          {linkedin && <div className="connected-profiles__note">
+            {previousSections ? <>
+              {replacedSections.length > 0 && <p>These saved sections will be replaced: {replacedSections.join(', ')}.</p>}
+              {removedSections.length > 0 && <p>These saved sections will be removed: {removedSections.join(', ')}.</p>}
+            </> : <p>This replaces the entire previous import. Its section list is unavailable.</p>}
+            <p>Skills already added to your profile will stay.</p>
+          </div>}
+          <p>New evidence starts private. Evidence found again keeps its visibility.</p>
           {upload.sections.map((section) => <div key={section.name}>
             <label><input type="checkbox" checked={sections.includes(section.name)} disabled={busy} onChange={() => setSections((list) => toggle(list, section.name))} />{section.name} · {section.evidenceCount} evidence items</label>
             <p>{section.skills.length ? section.skills.join(', ') : 'No recognized skill evidence in this section.'}</p>
@@ -299,5 +309,11 @@ export function ConnectedProfiles({ profile, onSkillsChanged, onProfileUpdated, 
 
     {reviewIds.length > 0 && <SkillReview key={[...reviewIds].sort().join(',')} skills={state.skills}
       busy={busy} saving={pendingAction === 'skill-review'} onSave={updateSkills} onVisibility={setVisibility} />}
+    {savedEvidence.length > 0 && <details className="profile-import">
+      <summary><strong>Manage skill evidence</strong></summary>
+      <div className="evidence-review">
+        {savedEvidence.map((group) => <SkillRow key={group.skillId ?? group.name} group={group} busy={busy} onVisibility={setVisibility} />)}
+      </div>
+    </details>}
   </section>;
 }

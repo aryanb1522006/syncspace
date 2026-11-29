@@ -1,5 +1,7 @@
 # Verification and visual fidelity
 
+This page records the initial prototype visual review. [Current local testing and load results](course/testing-and-evaluation.md#local-release-check-and-load-rehearsal) cover the final evaluation candidate.
+
 ## Test matrix
 
 | Area | Evidence | Result |

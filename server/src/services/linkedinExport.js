@@ -53,6 +53,7 @@ export function parseCsv(text) {
       row.push(field); rows.push(row); row = []; field = '';
     } else field += char;
   }
+  if (quoted) throw new AppError(422, 'The LinkedIn CSV has an unclosed quoted field. Download a fresh export.');
   if (field || row.length) { row.push(field); rows.push(row); }
   return rows.filter((cells) => cells.some((cell) => cell.trim()));
 }
@@ -61,10 +62,14 @@ export function parseCsv(text) {
  * Some LinkedIn CSVs start with "Notes:" preamble lines before the
  * header, so the header is the first row containing `requiredColumn`.
  */
-export function csvRecords(text, requiredColumn) {
+export function csvRecords(text, requiredColumn, filename) {
   const rows = parseCsv(text);
-  const headerIndex = rows.findIndex((cells) => cells.some((cell) => cell.trim() === requiredColumn));
-  if (headerIndex === -1) return [];
+  const hasHeader = (cells) => cells?.filter((cell) => cell.trim() === requiredColumn).length === 1;
+  const headerIndex = /^Notes:/i.test(rows[0]?.[0]?.trim() ?? '') ? rows.findIndex(hasHeader) : 0;
+  if (!hasHeader(rows[headerIndex])) {
+    if (filename) throw new AppError(422, `${filename} needs a ${requiredColumn} column. Upload the original LinkedIn export.`);
+    return [];
+  }
   const header = rows[headerIndex].map((cell) => cell.trim());
   return rows.slice(headerIndex + 1).map((cells) => Object.fromEntries(header.map((name, index) => [name, (cells[index] ?? '').trim()])));
 }
@@ -97,7 +102,10 @@ export function readLinkedInZip(buffer) {
   }
   const files = {};
   const decoder = new TextDecoder('utf-8');
-  for (const [name, data] of Object.entries(entries)) files[basename(name)] = decoder.decode(data);
+  for (const [name, data] of Object.entries(entries)) {
+    const text = decoder.decode(data);
+    if (text.trim()) files[basename(name)] = text;
+  }
   return files;
 }
 
@@ -106,11 +114,9 @@ export function parseLinkedInExport(buffer, dictionary) {
   return parseLinkedInFiles(readLinkedInZip(buffer), dictionary);
 }
 
-function parseLinkedInFiles(files, dictionary) {
+function parseLinkedInFiles(files, dictionary, { allowEmpty = false } = {}) {
   const sectionsFound = Object.keys(files).sort();
-  if (!Object.values(files).some(Boolean)) {
-    throw new AppError(422, 'This export has no Skills, Positions, Projects, Certifications or Profile data. Request the full LinkedIn archive and upload it again.');
-  }
+  const records = (filename, column) => Object.hasOwn(files, filename) ? csvRecords(files[filename], column, filename) : [];
 
   const resolve = createSkillResolver(dictionary);
   const prose = proseDictionary(dictionary);
@@ -137,32 +143,32 @@ function parseLinkedInFiles(files, dictionary) {
     }
   };
 
-  for (const record of csvRecords(files['skills.csv'] ?? '', 'Name')) {
+  for (const record of records('skills.csv', 'Name')) {
     const name = clip(record.Name, 120);
     if (name) add(resolve(name), name, 'linkedin_skill', 'LinkedIn Skills', 'Listed under Skills on LinkedIn');
   }
 
-  for (const record of csvRecords(files['positions.csv'] ?? '', 'Title')) {
+  for (const record of records('positions.csv', 'Title')) {
     const role = [record.Title, record['Company Name']].filter(Boolean).join(' at ');
     if (!role) continue;
     addMentions(`${record.Title}. ${record.Description ?? ''}`, 'linkedin_position', `Position: ${role}`, `Mentioned in your ${role} position`);
     profileParts.push(role);
   }
 
-  for (const record of csvRecords(files['projects.csv'] ?? '', 'Title')) {
+  for (const record of records('projects.csv', 'Title')) {
     if (!record.Title) continue;
     addMentions(`${record.Title}. ${record.Description ?? ''}`, 'linkedin_project', `Project: ${record.Title}`, `Mentioned in your LinkedIn project "${record.Title}"`);
     profileParts.push(`${record.Title}: ${record.Description ?? ''}`);
   }
 
-  for (const record of csvRecords(files['certifications.csv'] ?? '', 'Name')) {
+  for (const record of records('certifications.csv', 'Name')) {
     if (!record.Name) continue;
     const label = [record.Name, record.Authority].filter(Boolean).join(' by ');
     addMentions(record.Name, 'linkedin_certification', `Certification: ${label}`, `Named in your certification "${label}"`);
     profileParts.push(`Certification: ${label}`);
   }
 
-  const [profile] = csvRecords(files['profile.csv'] ?? '', 'Headline');
+  const [profile] = records('profile.csv', 'Headline');
   if (profile) {
     const summary = [profile.Headline, profile.Summary].filter(Boolean).join('. ');
     if (summary) {
@@ -171,16 +177,21 @@ function parseLinkedInFiles(files, dictionary) {
     }
   }
 
-  for (const record of csvRecords(files['education.csv'] ?? '', 'School Name')) {
+  for (const record of records('education.csv', 'School Name')) {
     const degree = [record['Degree Name'], record['School Name']].filter(Boolean).join(', ');
     if (degree) profileParts.push(degree);
   }
 
+  if (!allowEmpty && !evidence.size && !profileParts.length) throw noImportableData();
   return {
     evidence: [...evidence.values()],
     profileText: clip(profileParts.join('. '), MAX_PROFILE_TEXT),
     sectionsFound
   };
+}
+
+function noImportableData() {
+  return new AppError(422, 'This export has no importable skill or profile data. Choose a populated CSV or download a fresh LinkedIn export.');
 }
 
 export function readLinkedInUpload(buffer, filename) {
@@ -202,9 +213,13 @@ export function parseLinkedInUpload(buffer, filename, dictionary, sections) {
 
 export function previewLinkedInUpload(buffer, filename, dictionary) {
   const files = readLinkedInUpload(buffer, filename);
-  const full = parseLinkedInFiles(files, dictionary);
-  return { sections: full.sectionsFound.map((name) => {
-    const parsed = parseLinkedInFiles({ [name]: files[name] }, dictionary);
-    return { name, evidenceCount: parsed.evidence.length, skills: [...new Set(parsed.evidence.map((item) => item.rawName))], profileText: parsed.profileText };
-  }) };
+  const sections = [];
+  for (const name of Object.keys(files).sort()) {
+    const { evidence, profileText } = parseLinkedInFiles({ [name]: files[name] }, dictionary, { allowEmpty: true });
+    if (evidence.length || profileText) {
+      sections.push({ name, evidenceCount: evidence.length, skills: [...new Set(evidence.map((item) => item.rawName))], profileText });
+    }
+  }
+  if (!sections.length) throw noImportableData();
+  return { sections };
 }

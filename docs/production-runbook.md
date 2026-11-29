@@ -3,7 +3,7 @@
 ## What is automated
 
 - The API image runs as a non-root user and performs pending migrations before accepting traffic.
-- The client image serves the optimized Vite bundle through unprivileged Nginx and proxies `/api` to Express.
+- The client image serves the optimized Vite bundle through unprivileged Nginx and proxies `/api` and `/socket.io/` to Express.
 - Caddy terminates TLS, renews certificates, and applies baseline transport headers.
 - PostgreSQL and object storage have persistent volumes and health checks in the self-hosted Compose baseline.
 - Resumes use private S3-compatible storage and five-minute signed downloads.
@@ -61,15 +61,34 @@ Run the mutation-heavy smoke journey against staging after each deployment. It c
 2. Provision PostgreSQL and run `pnpm db:migrate`; only run `pnpm db:seed` in demo or staging environments.
 3. Provision a private S3-compatible bucket and configure endpoint, region, credentials, and bucket name. AWS S3 can omit `S3_ENDPOINT` and `S3_FORCE_PATH_STYLE`.
 4. Configure every value from `.env.production.example` in the platform secret store.
-5. Route `/api` to Express or set `VITE_API_URL` to the public API origin before building the client. Set `VITE_GOOGLE_CLIENT_ID`, `VITE_AUTH_ALLOWED_EMAIL_DOMAIN`, and `VITE_PASSWORD_AUTH_ENABLED` before that build.
+5. For separate frontend and API hosts, set `VITE_API_URL` to the full public API base, such as `https://api.example.edu/api`. The workspace socket uses that URL's origin. Set `VITE_SOCKET_URL` only if Socket.IO is served from a different origin. With same-origin hosting, proxy both `/api` and `/socket.io/` to Express and enable WebSocket upgrades. Include the frontend origin in `CLIENT_ORIGIN` on the API. Set `VITE_GOOGLE_CLIENT_ID`, `VITE_AUTH_ALLOWED_EMAIL_DOMAIN`, and `VITE_PASSWORD_AUTH_ENABLED` before building the client.
 6. Configure health probes to `/api/health/live` and `/api/health/ready`.
 7. Run the smoke journey against staging, promote the same images, and then run read-only health checks in production.
 
 After adding or removing an administrator, redeploy the API. The user must sign out and sign in again to receive a fresh claim. Middleware also rechecks the live allowlist on every request, so removing an address stops admin requests even if an older token has not expired.
 
-### Appwrite Sites SPA route fallback
+### Pilot release verification
 
-SyncSpace uses React Router with browser-history URLs such as `/projects/1` and `/team/2`. Appwrite must return the client `index.html` file when a user reloads or directly opens one of these routes.
+Record the deployed client and API revisions, database readiness, and the latest applied migration. Compare it with the migration files in the deployed API revision. Use two institutional accounts in separate browser sessions against that deployment.
+
+Before the walkthrough, fetch `/api/openapi.json` directly from the public API origin. Confirm HTTP 200, JSON content, an OpenAPI version, and the intended health and project operations. Enter that verified URL in the course submission template. Confirm the linked GitHub Pages project site also loads.
+
+Verify Google sign-in with a permitted college account and a disallowed domain. With consenting test accounts, connect GitHub and review a suggestion from a known public repo. Connect LinkedIn, apply only the photo, and reload Profile to verify it persists. Check a LinkedIn export import separately.
+
+1. Publish a disposable project as the owner. As the applicant, apply and confirm team contacts and the workspace are unavailable before acceptance.
+2. Accept the application as the owner. Confirm the applicant can open the team, see contacts shared with the team, and receive a task update without reloading. Confirm the browser has a live Socket.IO connection so polling cannot mask a failed realtime setup. When acceptance email is configured, check the test inbox for one email with a working workspace link.
+3. Disconnect and reconnect the applicant's browser, then verify it receives the next task update. Remove the applicant and verify the workspace and contacts become inaccessible.
+4. Record the results by deployed revision and remove the disposable project. Confirm the credential rotation tracked in the deployment ledger before inviting participants.
+
+### Project summaries and acceptance email
+
+Production defaults to `EMBEDDING_PROVIDER=transformers`. Allow the API to download the configured sentence model on first use or provide a prepopulated `EMBEDDING_CACHE_DIR`. From `server/`, run `node scripts/verify-project-summary.js` with the same transformer settings. This check fails if either sentence ranking or the stored summary embedding falls back to hashing. Project descriptions within the configured word limit are kept as written.
+
+To send acceptance emails, set `RESEND_API_KEY` and `ACCEPTANCE_EMAIL_FROM` in the API environment. The sender must be authorized in Resend. The first entry in `CLIENT_ORIGIN` supplies the public frontend for workspace links. Apply migration 018 before accepting traffic. Newly accepted applicants receive one email at their account address, while the in-app notification remains available even when email delivery fails. Configure staging with a test sender and test recipient before enabling production delivery. Pending mail retries within a 23-hour window. The API logs delivery failures with an application ID and never includes the recipient or key in those logs.
+
+### Appwrite Sites routing
+
+SyncSpace uses React Router hash URLs such as `/#/projects/1` and `/#/team/2`. The fragment is handled by React in the browser. The OAuth providers redirect to the API callback, which redirects to the frontend hash route.
 
 In Appwrite Console, open **Sites → SyncSpace → Settings → Build settings** and set:
 
@@ -77,7 +96,7 @@ In Appwrite Console, open **Sites → SyncSpace → Settings → Build settings*
 - Output directory: keep the existing working value (`client/dist` when the site root is `.`, or `./dist` when the site root is `client`)
 - Fallback file: `index.html`
 
-Save the settings and redeploy the site. Directly open and reload `/dashboard`, `/projects/1`, `/projects/mine`, and `/team/1`. Each route should load the React application instead of Appwrite's page-not-found response.
+After a frontend release, directly open and reload `/#/dashboard`, `/#/projects/mine`, and an accessible `/#/team/<id>`. Check the client uses the intended API origin.
 
 ## Pilot data cleanup
 

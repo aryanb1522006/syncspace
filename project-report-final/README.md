@@ -1,15 +1,7 @@
-# Final project report — official template pending
+# Final prototype report
 
-The official UCS503 semester-project page and master template currently mark the final report structure **TBA**. This directory is intentionally not populated with a fabricated final report.
+`main.tex` is the technical draft for UCS503. It covers the implemented architecture, matching and summary algorithms, measured local tests, and the public evaluation handoff.
 
-When upstream publishes the template:
+Compile from this directory with `tectonic main.tex` or `pdflatex main.tex`. Transfer the draft to the instructor's format if required. Add the verified public OpenAPI URL and the team's attributable pilot and journal results when available.
 
-1. sync the official master-template fork;
-2. preserve the announced LaTeX structure;
-3. evolve the proposal/prototype report from intentions to implemented architecture and measured results;
-4. state every SMART objective as met, partially met, modified, or not met with evidence;
-5. include the 50-student pilot's actual aggregate numerators, denominators, medians, error cases, and limitations;
-6. include actual system diagrams, screenshots, CI/test results, deployment evidence, constraints, conclusion, and future work;
-7. keep targets clearly separate from observed results.
-
-The official linked report guidance is summarized in `docs/course/testing-and-evaluation.md` and the living evidence is in `project-report-prototype-stage/main.tex`.
+The benchmark procedure is in `docs/course/testing-and-evaluation.md`. Public release checks are in `docs/production-runbook.md`.

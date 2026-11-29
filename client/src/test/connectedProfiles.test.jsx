@@ -112,7 +112,7 @@ describe('Connected profiles', () => {
     ] });
     const python = {
       skillId: 12, name: 'Python', confidence: 0.3, evidenceClass: 'self_declared', sources: ['linkedin_export'],
-      status: 'pending', selectedByDefault: true, items: [item(5, { source: 'linkedin_export', sourceRef: 'Skills.csv' })]
+      status: 'pending', selectedByDefault: false, items: [item(5, { source: 'linkedin_export', sourceRef: 'Skills.csv' })]
     };
     api.linkedinImport.mockResolvedValue(overview([python]));
     api.updateReviewedSkills.mockResolvedValue({ ...overview([]), addedSkillIds: [12], profileSkills: [{ id: 12, name: 'Python' }] });
@@ -126,7 +126,9 @@ describe('Connected profiles', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /profile.csv/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm selected sections' }));
     await waitFor(() => expect(api.linkedinImport).toHaveBeenCalledWith(file, ['skills.csv']));
-    expect(await screen.findByRole('checkbox', { name: 'Python' })).toBeChecked();
+    const choice = await screen.findByRole('checkbox', { name: 'Python' });
+    expect(choice).not.toBeChecked();
+    fireEvent.click(choice);
     fireEvent.click(screen.getByRole('button', { name: 'Update skills' }));
     expect(await screen.findByText('Added 1 skill to your profile.')).toBeVisible();
     expect(api.updateReviewedSkills).toHaveBeenCalledWith([reviewId], [12]);
@@ -155,8 +157,9 @@ describe('Connected profiles', () => {
 
     const choice = await screen.findByRole('checkbox', { name: 'FastAPI' });
     expect(choice).toBeChecked();
-    fireEvent.click(within(choice.closest('.evidence-review__row')).getByText('Detected on GitHub'));
-    expect(screen.getByText('68% evidence')).toBeVisible();
+    const row = within(choice.closest('.evidence-review__row'));
+    fireEvent.click(row.getByText('Detected on GitHub'));
+    expect(row.getByText(/fastapi.*dependency in requirements.txt/)).toBeVisible();
     expect(screen.getByText('2 pieces of evidence')).toBeInTheDocument();
     expect(screen.getByText('Not in the skill list')).toBeVisible();
 
@@ -168,6 +171,42 @@ describe('Connected profiles', () => {
     expect(await screen.findByText('Added 1 skill to your profile.')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Skill evidence' })).not.toBeInTheDocument();
     expect(onSkillsChanged).toHaveBeenCalledWith(profileSkills);
+  });
+
+  it('lets the owner make saved evidence private after completing skill review', async () => {
+    const saved = (visibility) => ({
+      ...overview([]),
+      savedEvidence: [{ ...fastapi, items: fastapi.items.map((row) => ({ ...row, visibility })) }]
+    });
+    api.integrations.mockResolvedValue(overview([fastapi]));
+    api.updateReviewedSkills.mockResolvedValue({ ...saved('team'), addedSkillIds: [14], profileSkills: [] });
+    api.setEvidenceVisibility.mockResolvedValue(saved('private'));
+    render(<ConnectedProfiles />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Update skills' }));
+    const manage = await screen.findByText('Manage skill evidence');
+    expect(screen.queryByRole('button', { name: 'Update skills' })).not.toBeInTheDocument();
+    fireEvent.click(manage);
+    fireEvent.click(screen.getByText('Detected on GitHub'));
+    const audience = screen.getByRole('combobox', { name: 'FastAPI evidence visibility' });
+    expect(audience).toHaveValue('team');
+    fireEvent.change(audience, { target: { value: 'private' } });
+    await waitFor(() => expect(audience).toHaveValue('private'));
+    expect(api.setEvidenceVisibility).toHaveBeenCalledWith([1, 2], 'private');
+  });
+
+  it('shows which previous LinkedIn sections will be removed before replacing them', async () => {
+    api.integrations.mockResolvedValue({ ...overview([]), linkedin: {
+      connection: { lastSyncedAt: '2026-10-30T00:00:00Z', importSections: ['positions.csv', 'skills.csv'] }
+    } });
+    api.linkedinPreview.mockResolvedValue({ sections: [{ name: 'skills.csv', evidenceCount: 1, skills: ['Python'], profileText: '' }] });
+    render(<ConnectedProfiles />);
+    fireEvent.click(await screen.findByText('Import LinkedIn evidence'));
+    fireEvent.change(screen.getByLabelText('LinkedIn export file'), { target: { files: [new File(['Name\nPython'], 'Skills.csv')] } });
+    expect(await screen.findByText('These saved sections will be replaced: skills.csv.')).toBeVisible();
+    expect(screen.getByText('These saved sections will be removed: positions.csv.')).toBeVisible();
+    expect(screen.getByText('Skills already added to your profile will stay.')).toBeVisible();
+    expect(api.linkedinImport).not.toHaveBeenCalled();
   });
 
   it('keeps skill selections after updating evidence visibility and a failed save', async () => {

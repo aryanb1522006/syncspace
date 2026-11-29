@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/resources.js';
 
-export function useNotifications() {
+export function useNotifications(enabled = true) {
   const [notifications, setNotifications] = useState([]);
   const inFlight = useRef(false);
   const refresh = useCallback(async () => {
@@ -20,13 +20,14 @@ export function useNotifications() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const refreshWhenVisible = () => {
       if (!document.hidden) refresh();
     };
     refreshWhenVisible();
     const timer = window.setInterval(refreshWhenVisible, 60_000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   return { notifications, refresh };
 }

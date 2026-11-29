@@ -1,6 +1,6 @@
 import { AppError } from '../utils/AppError.js';
 
-export async function decideApplication(repository, { applicationId, ownerId, decision }) {
+export async function decideApplication(repository, { applicationId, ownerId, decision, sendAcceptanceEmail = false }) {
   return repository.transaction(async (tx) => {
     const application = await tx.getApplicationForUpdate(applicationId);
     if (!application) throw new AppError(404, 'Application not found');
@@ -23,6 +23,7 @@ export async function decideApplication(repository, { applicationId, ownerId, de
     if (newCount >= Number(application.team_size)) await tx.updateProjectStatus(application.project_id, 'active');
     await tx.createNotification(application.student_user_id,
       `You joined ${application.project_title}. Your team workspace is ready.`, team.id);
+    if (sendAcceptanceEmail) await tx.queueAcceptanceEmail(applicationId, team.id);
 
     return { applicationId, status: 'accepted', teamId: Number(team.id), memberCount: newCount };
   });

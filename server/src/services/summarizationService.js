@@ -49,7 +49,7 @@
 // deterministic frequency-based sentence scoring so summarization never
 // blocks project creation.
 
-import { normalizeText, generateEmbedding, cosineSimilarity } from './embeddingService.js';
+import { normalizeText, generateEmbeddingWithModel, cosineSimilarity } from './embeddingService.js';
 
 const STOPWORDS = new Set([
   'a', 'an', 'the', 'and', 'or', 'but', 'if', 'then', 'so', 'of', 'to', 'in',
@@ -101,9 +101,14 @@ function scoreSentencesByFrequency(sentences) {
  * the PageRank power iteration over it to score each sentence by how
  * central/representative it is of the description as a whole.
  */
-async function scoreSentencesByTextRank(sentences) {
+async function scoreSentencesByTextRank(sentences, requiredEmbeddingModel) {
   const n = sentences.length;
-  const embeddings = await Promise.all(sentences.map((sentence) => generateEmbedding(sentence)));
+  const embedded = await Promise.all(sentences.map((sentence) => generateEmbeddingWithModel(sentence)));
+  const model = requiredEmbeddingModel ?? embedded[0].model;
+  if (embedded.some((item) => item.model !== model)) {
+    throw new Error(`Sentence vectors could not all be generated with ${model}.`);
+  }
+  const embeddings = embedded.map((item) => item.embedding);
 
   // Build the similarity matrix (symmetric, zero diagonal - a sentence
   // doesn't vote for itself).
@@ -180,7 +185,7 @@ function selectSentencesWithinBudget(scored, limit) {
  * scoring. Handles empty text, very short text, very long AI-generated
  * text, and single-run-on-sentence edge cases.
  */
-export async function generateSummary(text, wordLimit) {
+export async function generateSummary(text, wordLimit, { requiredEmbeddingModel } = {}) {
   const limit = Math.max(5, Number(wordLimit) || 50);
   const cleaned = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return '';
@@ -195,8 +200,9 @@ export async function generateSummary(text, wordLimit) {
 
   let scored;
   try {
-    scored = await scoreSentencesByTextRank(sentences);
-  } catch {
+    scored = await scoreSentencesByTextRank(sentences, requiredEmbeddingModel);
+  } catch (error) {
+    if (requiredEmbeddingModel) throw error;
     // Embedding generation failed (e.g. optional transformers provider
     // misconfigured) - fall back to the deterministic frequency heuristic
     // so summary generation never blocks project creation.

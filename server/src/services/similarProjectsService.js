@@ -21,7 +21,7 @@
 // "mentor" field. If a real mentor/advisor concept is added to the schema
 // later, wire it in here alongside `lead`.
 
-import { cosineSimilarity } from './embeddingService.js';
+import { comparableEmbeddings, cosineSimilarity } from './embeddingService.js';
 import { env } from '../config/env.js';
 
 function skillNameSet(project) {
@@ -101,14 +101,24 @@ export function differentiateProjects(projectA, projectB, similarityScore) {
   };
 }
 
-/**
- * Finds all pairs within `projects` whose description embeddings exceed
- * the configured similarity threshold. Projects without a persisted
- * embedding yet are skipped (rather than embedding on demand) so
- * recommendation requests never trigger unnecessary embedding
- * regeneration - see the backfill script for populating missing
- * embeddings.
- */
+/** Compares a returned recommendation with eligible projects using stored embeddings. */
+export function findSimilarProjectsFor(project, candidates, threshold = env.duplicateSimilarityThreshold) {
+  const similar = [];
+  for (const candidate of candidates) {
+    if (candidate.id === project.id || !comparableEmbeddings(
+      project.descriptionEmbedding, project.embeddingModel,
+      candidate.descriptionEmbedding, candidate.embeddingModel
+    )) continue;
+
+    const similarity = cosineSimilarity(project.descriptionEmbedding, candidate.descriptionEmbedding);
+    if (similarity >= threshold) {
+      similar.push({ projectId: candidate.id, title: candidate.title, ...differentiateProjects(project, candidate, similarity) });
+    }
+  }
+  return similar;
+}
+
+/** Finds all pairs whose persisted description embeddings meet the similarity threshold. */
 export function findSimilarProjectPairs(projects, threshold = env.duplicateSimilarityThreshold) {
   const withEmbeddings = projects.filter((project) => Array.isArray(project.descriptionEmbedding) && project.descriptionEmbedding.some(Boolean));
   const pairs = [];

@@ -92,11 +92,10 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN is required}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
       AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-30}
-      # Defaults to the offline hashing provider (no extra setup needed).
-      # Set EMBEDDING_PROVIDER=transformers in .env to use real pretrained
-      # semantic embeddings instead - the embedding_cache volume below
-      # persists the downloaded model across container restarts/redeploys.
-      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hashing}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      ACCEPTANCE_EMAIL_FROM: ${ACCEPTANCE_EMAIL_FROM:-}
+      # The embedding_cache volume persists the sentence transformer across restarts.
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-transformers}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Xenova/all-MiniLM-L6-v2}
       EMBEDDING_CACHE_DIR: /app/server/.cache/transformers
     volumes:

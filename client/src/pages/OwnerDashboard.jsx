@@ -5,15 +5,6 @@ import { AppShell } from '../components/AppShell.jsx';
 import { Button } from '../components/Button.jsx';
 import { Modal } from '../components/Modal.jsx';
 
-function OwnerRail({ projects }) {
-  const pending = projects.reduce((total, project) => total + Number(project.pendingApplicationCount ?? 0), 0);
-  const members = projects.reduce((total, project) => total + Number(project.memberCount ?? 0), 0);
-  return <>
-    <section><h2>Owner overview</h2><p>Applications refresh automatically while this page is open.</p></section>
-    <section className="owner-rail-stats"><div><strong>{projects.length}</strong><span>projects</span></div><div><strong>{pending}</strong><span>pending</span></div><div><strong>{members}</strong><span>members</span></div></section>
-  </>;
-}
-
 export function OwnerDashboard() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,8 +41,8 @@ export function OwnerDashboard() {
     }
   };
 
-  return <AppShell rightRail={<OwnerRail projects={projects} />}>
-    <header className="page-header"><div><span className="eyebrow">Projects you lead</span><h1>Build the right team</h1><p>Create projects, review live applications, and move accepted students into a workspace.</p></div><Button to="/projects/new">Create project</Button></header>
+  return <AppShell>
+    <header className="page-header"><div><h1>My projects</h1><p>Manage your project listings and review applications.</p></div><Button to="/projects/new">Create project</Button></header>
     <div className="owner-summary"><article><BriefcaseBusiness /><strong>{projects.length}</strong><span>projects</span></article><article><Clock3 /><strong>{pending}</strong><span>awaiting review</span></article><article><UsersRound /><strong>{projects.reduce((total, project) => total + Number(project.memberCount ?? 0), 0)}</strong><span>team members</span></article></div>
     {actionError && <p className="form-error" role="alert">{actionError}</p>}
     {loading ? <div className="loading">Loading your projects…</div> : error ? <div className="empty-panel"><h2>Projects could not be loaded</h2><p>{error}</p><Button onClick={refresh}>Try again</Button></div> : <div className="owner-project-list">

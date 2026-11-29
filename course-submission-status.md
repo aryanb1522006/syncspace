@@ -1,6 +1,14 @@
 # SyncSpace UCS503 submission status
 
-Last updated: 2026-08-16
+Last updated: 2026-11-28
+
+## Final evaluation preflight
+
+- [x] Serve and validate `GET /api/openapi.json` locally. The contract covers 56 paths and 64 HTTP operations.
+- [x] Run the local API smoke journey and record a repeatable 420-request load rehearsal.
+- [x] Draft the final technical report in `project-report-final/main.tex` using the measured local evidence.
+- [ ] Publish the verified API and frontend revisions. Confirm the public API serves the JSON contract, then enter the exact OpenAPI URL in the instructor's template.
+- [ ] Confirm the course project page is reachable and repeat the two-account workflow and provider checks on the deployed release.
 
 ## Official sources used
 
@@ -28,7 +36,7 @@ Last updated: 2026-08-16
 - [x] Automated test strategy and privacy-conscious 50-student pilot protocol with measurable targets.
 - [x] Required `project-proposal/main.tex` source.
 - [x] Living `project-report-prototype-stage/main.tex` source.
-- [x] `project-report-final/` placeholder that does not invent the still-TBA official template or results.
+- [x] `project-report-final/main.tex` technical report draft using measured local results.
 - [x] Three-member team recorded: Aryan Bansal (`1024030690`), Yashika (`1024030680`), and Rumani (`1024030678`).
 - [x] Lab instructor recorded: Raghav B. Venkataramaiyer.
 - [x] Required `journals/ROLLNO-FIRSTNAME` structure with Aryan's initial entries and transparent first-entry scaffolds for Yashika and Rumani.
@@ -67,8 +75,8 @@ Last updated: 2026-08-16
 - [x] Course-structure verification passed; the proposal is approximately 1,334 words after LaTeX markup is removed.
 - [x] `mkdocs build --strict` passed.
 - [x] `git diff --check` passed.
-- [ ] LaTeX PDFs still require compilation after team metadata is filled; no TeX engine is installed in the current workspace.
+- [ ] Fill remaining team metadata before compiling the final submission versions.
 
 ## Status statement
 
-SyncSpace is a developed, deployed prototype with a complete three-member team and the software-engineering evidence required to begin UCS503 evaluation. It is ready for instructor review and a controlled rehearsal, not yet for an unmonitored real-world launch. The remaining blockers are the two missing institutional emails, course administration, production re-verification, individual journal completion, and collection of real pilot results—not missing core project documentation.
+The local evaluation candidate passed its automated checks and has a drafted report. The team still needs a reachable public API contract in the instructor's template, a deployed rehearsal, two institutional email addresses, individual journal evidence, and any measured pilot results required for final submission.

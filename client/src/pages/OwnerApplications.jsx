@@ -35,7 +35,7 @@ export function OwnerApplications() {
   const pending = useMemo(() => applications.filter((application) => application.status === 'pending').length, [applications]);
 
   return <AppShell>
-    <Link className="back-link app-back" to="/dashboard"><ArrowLeft />My projects</Link>
+    <Link className="back-link app-back" to="/projects/mine"><ArrowLeft />My projects</Link>
     <header className="page-header"><div><span className="eyebrow">Application inbox</span><h1>{project?.title ?? 'Project applications'}</h1><p>{pending} pending · {applications.length} total · refreshes every 15 seconds</p></div><Button variant="secondary" onClick={refresh}><RefreshCw />Refresh</Button></header>
     {location.state?.created && <div className="notice-banner"><CheckCircle2 /><span>Your project is live. New student applications will appear here.</span></div>}
     {error && <p className="form-error" role="alert">{error}</p>}

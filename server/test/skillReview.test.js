@@ -63,16 +63,18 @@ test('review statuses: on profile, decided, pending and unmatched', () => {
   assert.deepEqual(status, { React: 'on_profile', Docker: 'rejected', Django: 'pending', Elixir: 'unmatched' });
 });
 
-test('review preselects new skills only when one source exceeds ten percent', () => {
-  const piece = (skillId, source, confidence) => ({
-    skillId, rawName: String(skillId), source, confidence, sourceRef: 'fixture', detectionMethod: 'readme_mention'
+test('review preselects only new skills with a stronger detection signal', () => {
+  const piece = (skillId, detectionMethod, confidence, source = 'github') => ({
+    skillId, rawName: String(skillId), source, confidence, sourceRef: 'fixture', detectionMethod
   });
   const review = buildSkillReview([
-    piece(1, 'github', 0.1), piece(1, 'linkedin_export', 0.1),
-    piece(2, 'github', 0.101), piece(3, 'linkedin_export', 0.3), piece(4, 'github', 0.8)
+    piece(1, 'readme_mention', 0.2), piece(1, 'repo_topic', 0.4),
+    piece(2, 'manifest_dependency', 0.6), piece(3, 'linkedin_skill', 0.3, 'linkedin_export'),
+    piece(4, 'manifest_dependency', 0.6), piece(5, 'manifest_dependency', 0.3),
+    piece(6, 'linkedin_position', 0.45, 'linkedin_export')
   ], [{ skillId: 4, decision: 'rejected' }], []);
   assert.deepEqual(Object.fromEntries(review.map((group) => [group.skillId, group.selectedByDefault])), {
-    1: false, 2: true, 3: true, 4: false
+    1: false, 2: true, 3: false, 4: false, 5: false, 6: true
   });
 });
 

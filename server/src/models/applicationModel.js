@@ -124,6 +124,16 @@ export const applicationWorkflowRepository = {
     },
     async createNotification(userId, message, teamId = null) {
       await client.query('INSERT INTO notifications (user_id, message, team_id) VALUES ($1, $2, $3)', [userId, message, teamId]);
+    },
+    async queueAcceptanceEmail(applicationId, teamId) {
+      await client.query(
+        `INSERT INTO application_acceptance_emails (application_id, team_id, recipient, project_title)
+         SELECT a.id, $2, u.email, p.title
+         FROM applications a JOIN projects p ON p.id = a.project_id
+         JOIN student_profiles sp ON sp.id = a.student_id JOIN users u ON u.id = sp.user_id
+         WHERE a.id = $1 ON CONFLICT (application_id) DO NOTHING`,
+        [applicationId, teamId]
+      );
     }
   }))
 };

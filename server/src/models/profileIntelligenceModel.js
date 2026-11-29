@@ -13,7 +13,8 @@ const evidenceSelect = `
 const connectionSelect = `
   SELECT id, student_id AS "studentId", source, provider_user_id AS "providerUserId", username,
     profile_url AS "profileUrl", access_token_ciphertext AS "accessTokenCiphertext", status,
-    last_synced_at AS "lastSyncedAt", last_sync_error AS "lastSyncError", connected_at AS "connectedAt"
+    last_synced_at AS "lastSyncedAt", last_sync_error AS "lastSyncError", connected_at AS "connectedAt",
+    import_sections AS "importSections"
   FROM profile_connections`;
 
 export async function getConnection(studentId, source) {
@@ -58,7 +59,7 @@ export async function saveGitHubConnection({ studentId, providerUserId, username
          provider_user_id = EXCLUDED.provider_user_id, username = EXCLUDED.username,
          profile_url = EXCLUDED.profile_url, access_token_ciphertext = EXCLUDED.access_token_ciphertext,
          status = 'active', last_sync_error = NULL, connected_at = NOW(), pending_skill_review_id = NULL
-       RETURNING id`,
+       RETURNING id, provider_user_id AS "providerUserId", access_token_ciphertext AS "accessTokenCiphertext"`,
       [studentId, providerUserId, username, profileUrl, accessTokenCiphertext]
     );
     return connection;
@@ -76,7 +77,7 @@ export async function saveGitHubConnection({ studentId, providerUserId, username
  * lock serializes replacement, reconnect and disconnect; GitHub results
  * must still belong to the exact connection that initiated the fetch.
  */
-export function replaceSourceEvidence({ studentId, source, evidence, profileText, expectedConnection, githubUsername }) {
+export function replaceSourceEvidence({ studentId, source, evidence, profileText, expectedConnection, githubUsername, importSections }) {
   return withTransaction(async (client) => {
     await lockProfile(client, studentId);
     if (source === 'github') {
@@ -113,23 +114,27 @@ export function replaceSourceEvidence({ studentId, source, evidence, profileText
     await client.query(
       `UPDATE profile_connections SET profile_text = $3, last_synced_at = NOW(), last_sync_error = NULL,
          username = COALESCE($4, username), profile_url = COALESCE('https://github.com/' || $4, profile_url),
-         pending_skill_review_id = $5
+         pending_skill_review_id = $5, import_sections = $6
        WHERE student_id = $1 AND source = $2`,
-      [studentId, source, profileText, githubUsername ?? null, touched.length ? randomUUID() : null]
+      [studentId, source, profileText, githubUsername ?? null, touched.length ? randomUUID() : null, importSections ?? null]
     );
   });
 }
 
-export async function listPendingSkillEvidence(studentId) {
+export async function listEvidenceWithReview(studentId, { pendingOnly = false } = {}) {
   const { rows } = await query(
     `SELECT evidence.*, pc.pending_skill_review_id AS "reviewId"
      FROM (${evidenceSelect} WHERE se.student_id = $1) evidence
-     JOIN profile_connections pc ON pc.student_id = $1 AND pc.source = evidence.source
-     WHERE pc.pending_skill_review_id IS NOT NULL
+     LEFT JOIN profile_connections pc ON pc.student_id = $1 AND pc.source = evidence.source
+     WHERE NOT $2::boolean OR pc.pending_skill_review_id IS NOT NULL
      ORDER BY evidence.confidence DESC, evidence.id`,
-    [studentId]
+    [studentId, pendingOnly]
   );
   return rows;
+}
+
+export function listPendingSkillEvidence(studentId) {
+  return listEvidenceWithReview(studentId, { pendingOnly: true });
 }
 
 export function completeSkillReview(studentId, reviewIds, skillIds) {

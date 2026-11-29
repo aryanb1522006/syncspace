@@ -9,10 +9,10 @@
 // The repository is injected (like teamWorkflow.js) so the rules are
 // unit-testable without PostgreSQL.
 
-import { combineConfidence, summarizeEvidence } from './evidenceScoring.js';
+import { summarizeEvidence } from './evidenceScoring.js';
 import { AppError } from '../utils/AppError.js';
 
-const defaultSelectionThreshold = 0.1;
+const strongerEvidenceMethods = new Set(['language_bytes', 'manifest_dependency', 'config_file', 'linkedin_position', 'linkedin_certification']);
 
 export async function decideSkillSuggestion(repository, { studentId, skillId, decision, proficiency }) {
   return repository.transaction(studentId, async (tx) => {
@@ -52,8 +52,8 @@ export function buildSkillReview(evidenceRows, decisions, profileSkillIds) {
     if (group.skillId) {
       status = onProfile.has(Number(group.skillId)) ? 'on_profile' : decided.has(Number(group.skillId)) ? 'rejected' : 'pending';
     }
-    const selectedByDefault = status === 'pending' && group.sources.some((source) =>
-      combineConfidence(group.items.filter((item) => item.source === source).map((item) => item.confidence)) > defaultSelectionThreshold
+    const selectedByDefault = status === 'pending' && group.items.some((item) =>
+      strongerEvidenceMethods.has(item.detectionMethod) && Number(item.confidence) >= 0.45
     );
     return { ...group, status, selectedByDefault };
   });

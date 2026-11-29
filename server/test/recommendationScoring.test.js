@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateEmbedding } from '../src/services/embeddingService.js';
+import { generateEmbedding, generateEmbeddingWithModel } from '../src/services/embeddingService.js';
 import {
   buildStudentProfileText,
   computeCosineScore,
   computeFinalScore,
   computeSkillScore,
   computeRecommendationScore,
-  effectiveScoreWeights
+  effectiveScoreWeights,
+  scoreProjectRecommendation
 } from '../src/services/recommendationScoring.js';
 
 test('computeSkillScore reuses the existing required/preferred overlap ratios (0-1)', () => {
@@ -53,18 +54,20 @@ test('computeRecommendationScore produces a full payload with matched/related sk
     interests: ['Climate Tech'],
     skills: [{ skillId: 1, name: 'React' }, { skillId: 2, name: 'Machine Learning' }]
   };
-  const studentEmbedding = await generateEmbedding(buildStudentProfileText(student));
+  const { embedding: studentEmbedding, model: studentEmbeddingModel } = await generateEmbeddingWithModel(buildStudentProfileText(student));
+  const { embedding: descriptionEmbedding, model: embeddingModel } = await generateEmbeddingWithModel('A React dashboard for visualizing climate data.');
   const project = {
     skills: [
       { skillId: 1, name: 'React', importance: 'required' },
       { skillId: 3, name: 'Deep Learning', importance: 'preferred' }
     ],
-    descriptionEmbedding: await generateEmbedding('A React dashboard for visualizing climate data.'),
+    descriptionEmbedding,
+    embeddingModel,
     descriptionSummary: 'A React dashboard for visualizing climate data.'
   };
   const matchBreakdown = { requiredSkillOverlapRatio: 1, preferredSkillOverlapRatio: 0 };
 
-  const result = await computeRecommendationScore({ student, studentEmbedding, matchBreakdown, project });
+  const result = await computeRecommendationScore({ student, studentEmbedding, studentEmbeddingModel, matchBreakdown, project });
 
   assert.ok(result.finalScore >= 0 && result.finalScore <= 100);
   assert.ok(result.skillScore >= 0 && result.skillScore <= 100);
@@ -72,6 +75,33 @@ test('computeRecommendationScore produces a full payload with matched/related sk
   assert.ok(result.matchedSkills.some((skill) => skill.name === 'React'));
   assert.equal(result.summary, 'A React dashboard for visualizing climate data.');
   assert.deepEqual(result.weights, { skillScore: 0.5, cosineScore: 0.5 });
+});
+
+test('ranking uses skill overlap when project or student embeddings are unusable', () => {
+  const input = {
+    studentEmbedding: [1, 0],
+    studentEmbeddingModel: 'model-a',
+    matchBreakdown: { requiredSkillOverlapRatio: 1 }
+  };
+  const unavailable = [
+    {},
+    { descriptionEmbedding: [1, 0] },
+    { descriptionEmbedding: [1, 0], embeddingModel: 'model-b' },
+    { descriptionEmbedding: [1, 0, 0], embeddingModel: 'model-a' },
+    { descriptionEmbedding: [0, 0], embeddingModel: 'model-a' }
+  ];
+  for (const project of unavailable) {
+    const score = scoreProjectRecommendation({ ...input, project });
+    assert.equal(score.finalScore, 100);
+    assert.equal(score.semanticAvailable, false);
+    assert.deepEqual(score.weights, { skillScore: 1, cosineScore: 0 });
+  }
+
+  const project = { descriptionEmbedding: [0, 1], embeddingModel: 'model-a' };
+  assert.equal(scoreProjectRecommendation({ ...input, project, studentEmbedding: [0, 0] }).finalScore, 100);
+  const unrelated = scoreProjectRecommendation({ ...input, project });
+  assert.equal(unrelated.semanticAvailable, true);
+  assert.equal(unrelated.finalScore, 50);
 });
 
 test('recommendation ranking: higher combined score sorts first', () => {

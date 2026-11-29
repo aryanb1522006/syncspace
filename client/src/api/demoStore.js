@@ -208,7 +208,8 @@ export const demoApi = {
     const state = load();
     const user = JSON.parse(localStorage.getItem('syncspace-user') ?? 'null');
     const mine = new URLSearchParams(search.replace(/^\?/, '')).get('mine') === 'true';
-    return wait({ projects: mine ? state.projects.filter((project) => Number(project.ownerId) === Number(user?.id)) : state.projects });
+    const projects = mine ? state.projects.filter((project) => Number(project.ownerId) === Number(user?.id)) : state.projects;
+    return wait({ projects: projects.map((project) => ({ ...project, status: project.status ?? 'open' })) });
   },
   async createProject(input) {
     const state = load();
@@ -217,7 +218,7 @@ export const demoApi = {
     const project = {
       id: Date.now(), ownerId: user?.id, owner_name: user?.name ?? user?.profile?.name ?? 'Project owner',
       ownerProfileId: user?.profileId ?? user?.profile?.id,
-      ...input, memberCount: 0, applicationCount: 0, pendingApplicationCount: 0,
+      status: 'open', ...input, memberCount: 0, applicationCount: 0, pendingApplicationCount: 0,
       skills: input.skills.map(({ skillId, importance }) => ({ ...lookup.get(Number(skillId)), importance })),
       match: { score: 72, breakdown: { contributions: { requiredSkills: 32, preferredSkills: 10, domainInterest: 15, availability: 15 } } }
     };
@@ -281,7 +282,22 @@ export const demoApi = {
     save(state);
     return wait({ deletedProject: project, audit });
   },
-  async recommendations() { return wait({ recommendations: load().projects }); },
+  async recommendations({ limit = 6, skill = '', domain = '', sort = 'match' } = {}) {
+    const projects = load().projects;
+    const domains = [...new Set(projects.map((project) => project.domain))].sort((a, b) => a.localeCompare(b));
+    const skillText = skill.trim().toLowerCase();
+    const domainText = domain.trim().toLowerCase();
+    const recommendations = projects.filter((project) =>
+      (!domainText || project.domain.toLowerCase() === domainText)
+      && (!skillText || project.skills.some(({ name, category }) =>
+        `${name} ${category ?? ''}`.toLowerCase().includes(skillText)
+      ))
+    ).sort((a, b) =>
+      (sort === 'deadline' ? new Date(a.deadline) - new Date(b.deadline) : 0)
+      || (b.match?.score ?? 0) - (a.match?.score ?? 0)
+    ).slice(0, limit);
+    return wait({ recommendations, domains });
+  },
   async getProject(id) {
     const state = load();
     const user = JSON.parse(localStorage.getItem('syncspace-user') ?? 'null');

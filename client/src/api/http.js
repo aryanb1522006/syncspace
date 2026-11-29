@@ -1,6 +1,6 @@
 import { expireStoredSession } from './authSession.js';
 
-const baseUrl = import.meta.env.VITE_API_URL ?? '/api';
+export const baseUrl = import.meta.env.VITE_API_URL ?? '/api';
 
 export async function request(path, options = {}) {
   const token = localStorage.getItem('syncspace-token');

@@ -38,8 +38,8 @@ import { env } from '../config/env.js';
  * Computes the summary and embedding for a project description.
  * Safe to call with empty/missing descriptions.
  */
-export async function deriveProjectFields(description, { summaryWordLimit = env.projectSummaryWordLimit } = {}) {
-  const descriptionSummary = await generateSummary(description, summaryWordLimit);
+export async function deriveProjectFields(description, { summaryWordLimit = env.projectSummaryWordLimit, requiredEmbeddingModel } = {}) {
+  const descriptionSummary = await generateSummary(description, summaryWordLimit, { requiredEmbeddingModel });
 
   // Embed the summary, since it's what will actually drive matching and
   // duplicate detection; fall back to the raw description only in the

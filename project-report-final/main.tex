@@ -1,0 +1,114 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=22mm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\definecolor{campusgreen}{HTML}{254935}
+\hypersetup{colorlinks=true,linkcolor=campusgreen,urlcolor=campusgreen,
+  pdftitle={SyncSpace Final Prototype Report},pdfauthor={Aryan Bansal, Yashika, Rumani}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.12}
+
+\begin{document}
+{\color{campusgreen}\large UCS503 \enspace Software Engineering\par}
+\vspace{4pt}
+{\huge\bfseries SyncSpace\par}
+\vspace{2pt}
+{\Large Final prototype report\par}
+\vspace{8pt}
+Aryan Bansal (1024030690) \quad Yashika (1024030680) \quad Rumani (1024030678)\\
+Lab instructor Raghav B. Venkataramaiyer \quad \textbullet \quad 28 November 2026
+\vspace{4pt}
+{\color{campusgreen}\hrule}
+
+\section{Problem and outcomes}
+
+Students need a way to find campus projects that match their skills and available time. Creators need to describe their requirements, review applicants, and collaborate with accepted teammates. SyncSpace supports this workflow through one college-scoped account, with explanations for recommendations and access controls for private team information.
+
+\begin{tabularx}{\textwidth}{@{}p{0.36\textwidth}X@{}}
+\toprule
+Objective & Evidence in the local evaluation candidate \\
+\midrule
+Profile, discovery, and publishing & Profile and project API tests, frontend workflow tests, and a smoke run with two test accounts. \\
+Transparent recommendations & Skill and semantic score tests, stored-summary checks, and a real MiniLM inference check from the evaluation audit. \\
+Apply, accept, and collaborate & A full smoke journey exercised applications, acceptance, team access, task completion, and the in-app notification. \\
+Tenant and relationship isolation & PostgreSQL integration tests exercised college boundaries, private contacts, and authorization for moderation. \\
+50-student pilot and usefulness targets & The repository contains the trial protocol. Completion and usefulness metrics await participant data. \\
+\bottomrule
+\end{tabularx}
+
+\section{Architecture and data}
+
+React and Vite produce the client served by Appwrite Sites. Express on Render handles REST requests and Socket.IO connections. Zod validates inputs. Server-side JWT verification, tenant filters, and relationship checks authorize each action. A PostgreSQL connection pool accesses Supabase. The database uses foreign keys and transactions for application, team, and task state.
+
+The schema relates colleges to users and projects. Each user has a student profile. Canonical skills connect to profiles and projects through join tables. Applications connect students to projects. A project has at most one team, and the workspace has member, task, and contact records. Notifications are stored per user. External connections, reviewable skill evidence, and acceptance emails have dedicated tables. An advisory lock serializes startup migrations across API instances.
+
+\newpage
+\section{Core workflows and algorithms}
+
+\textbf{Discovery.} The API selects eligible same-college projects before applying skill and domain filters, sorting, and limiting the results. It returns available domains independently of the active filters. Eligibility considers the creator, status, deadline, capacity, applications, and memberships.
+
+\textbf{Project summaries.} The API keeps the full brief. For a brief over the configured word budget, it embeds each sentence and uses positive cosine similarity as the weight between sentences. TextRank applies a PageRank-style iteration with damping 0.85, then selects sentences within the budget and restores their original order. The API embeds the resulting summary and records the vector and its actual provider. A description edit regenerates these fields.
+
+\textbf{Embeddings.} Transformers.js uses \texttt{Xenova/all-MiniLM-L6-v2} with quantized CPU inference, mean pooling, and L2 normalization. It returns 384 values. The development default and provider fallback use deterministic 256-dimensional feature hashing. The model identifier prevents comparisons across incompatible vector spaces.
+
+\textbf{Ranking.} The original explanation scores required and preferred skill coverage, interest alignment, and availability at 50, 20, 15, and 15 percent. The hybrid sort defaults to equal weights for skill overlap and positive cosine similarity between the student profile embedding and the project summary embedding. Exact required and preferred skill ratios contribute 70 and 30 percent to the hybrid skill component when both categories apply. If comparable embeddings are unavailable, the hybrid sort uses skill overlap. Related-project annotations explain recorded differences and leave both projects visible.
+
+\textbf{Applications and collaboration.} An authorized owner can decide a pending application. A transaction checks capacity under a lock, records acceptance and membership, and writes an in-app notification. When email is configured, the same transaction adds an outbox record. A worker sends via Resend with retries and an idempotency key. Team members change tasks through REST. Socket.IO broadcasts successful updates to authorized workspace rooms.
+
+\textbf{Connected profiles.} GitHub OAuth connects a student's public repository activity to reviewable skill suggestions. LinkedIn OpenID Connect can supply a name and photo, which the student can apply independently. A separate LinkedIn export import supports selected ZIP or CSV sections and reviewed suggestions. Existing private PDFs remain owner-readable and the former upload route returns HTTP 410.
+
+\section{Verification}
+
+The local candidate passed \textbf{152 backend tests} against a fresh PostgreSQL 17.10 database with all 18 migrations and no skips, \textbf{57 frontend tests}, the Vite production build, and the real HTTP smoke journey. Provider integration tests use simulated external responses. A separate MiniLM verification in the local evaluation audit produced a 384-value embedding and selected a sentence from the original brief.
+
+The unauthenticated \nolinkurl{/api/openapi.json} endpoint provides an OpenAPI 3.1 contract with 56 paths and 64 operations. A route parity test checks the paths and methods against Express registrations. The served JSON also passed validation against the OpenAPI Initiative schema.
+
+\newpage
+\section{Local performance rehearsal}
+
+The load generator and the API shared a Windows host. The API used Node 22.15.0, Docker PostgreSQL 17.10, and four seeded projects backfilled with the hashing provider. The test account had two eligible recommendations. The script sent equal numbers of readiness, authenticated project list, and authenticated recommendation requests. Login and one warm-up request per route preceded measurement.
+
+\begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+Concurrent & Requests & Req/s & p50 ms & p95 ms & p99 ms & Errors & 429s \\
+\midrule
+1 & 60 & 82.70 & 11.68 & 20.96 & 34.61 & 0 & 0 \\
+4 & 120 & 164.24 & 19.35 & 47.70 & 54.70 & 0 & 0 \\
+8 & 240 & 296.04 & 22.39 & 50.52 & 61.98 & 0 & 0 \\
+\bottomrule
+\end{tabular*}
+
+All 420 measured requests returned HTTP 200. These results describe short bursts against this warmed, small local catalog. A deployed benchmark should measure network and cold-start latency, authenticated workloads, transformer performance, and database behavior under a longer ramp. The 50-student pilot has separate measures of recommendation usefulness and task completion.
+
+\section{Deployment and evaluation handoff}
+
+\begin{itemize}
+  \item Publish the API and client revisions together. Confirm the public OpenAPI JSON returns HTTP 200 and place its exact URL in the course template.
+  \item Confirm the project page and record the public release revisions and schema version. Rehearse sign-in and the two-account project workflow.
+  \item Rehearse GitHub sync, the LinkedIn photo on a refreshed profile, live team updates across two sessions, and receipt of one acceptance email when the provider is enabled.
+  \item Include the team's own weekly journal evidence and observed pilot metrics when available. Transfer this draft to the instructor's submission format as needed.
+\end{itemize}
+
+\section{References and reproduction}
+
+\href{https://tiet-ucs503.github.io/semester-project/}{UCS503 semester project and deliverables}
+
+\href{https://spec.openapis.org/oas/v3.1.0}{OpenAPI Specification 3.1.0}
+
+\href{https://huggingface.co/Xenova/all-MiniLM-L6-v2}{MiniLM model files and Transformers.js example}
+
+Local setup and reproduction steps appear in the course testing and evaluation notes. The repository contains these implementation and verification files.
+
+\begin{itemize}
+  \item Database schema in \nolinkurl{server/migrations/}
+  \item API contract in \nolinkurl{server/src/openapi.js}
+  \item Smoke test in \nolinkurl{server/scripts/smoke-api.js}
+  \item Load test in \nolinkurl{server/scripts/load-test.js}
+\end{itemize}
+
+\end{document}

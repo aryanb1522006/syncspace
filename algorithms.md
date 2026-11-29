@@ -59,7 +59,7 @@ Real semantic understanding — recognizing that two differently-worded sentence
 #### Why MiniLM specifically
 - **Small enough to run locally in Node** via ONNX Runtime (no GPU, no external API call, no per-request cost or latency to a hosted API) — roughly 90MB, versus multi-GB for larger transformer models.
 - **Purpose-built for sentence-level semantic similarity** — it was specifically fine-tuned (by its original authors) for tasks like this, unlike a raw general-purpose language model.
-- **Runs via `@xenova/transformers`**, which packages ONNX-converted versions of popular Hugging Face models for JavaScript — meaning no Python runtime dependency, keeping the whole stack in Node.
+- **Runs via `@huggingface/transformers`**, which runs ONNX-converted Hugging Face models in Node without a Python runtime.
 
 #### Why it needs glibc (the Alpine issue, explained internally)
 ONNX Runtime's Node bindings (`onnxruntime-node`) ship as **prebuilt native binaries** (compiled C++ code) linked against `glibc` system libraries (`libc.so.6`, `libstdc++.so.6`). Alpine Linux uses `musl libc` instead of `glibc` — a different, incompatible implementation of the same standard interfaces — so the binary's dynamic linker can't find the functions it needs, and it fails to load at the OS level, before any JavaScript even runs.

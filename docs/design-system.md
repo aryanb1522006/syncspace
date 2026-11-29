@@ -4,20 +4,24 @@ This spec was extracted from the three accepted concept images in `docs/design/`
 
 ## Color lock
 
+The landing page, sign-in screens, and signed-in app share the color tokens in `client/src/styles.css`. The landing page references those tokens in `client/src/landing/hybrid.css`.
+
 | Token | Value | Role |
 |---|---:|---|
-| Canvas | `#ffffff` | True-white page and app background |
-| Ink | `#12231f` | Headings, outlines, primary text |
-| Muted | `#64706d` | Secondary text |
-| Line | `#d9dfdc` | Dividers and control borders |
-| Chartreuse | `#d8ff62` | Primary actions and score emphasis |
-| Chartreuse strong | `#b8e61d` | Progress fills and focus rings |
-| Mint | `#bcebd4` | Success, skill, selected navigation |
-| Lavender | `#dcd7ff` | Secondary project/category accent |
-| Coral | `#ff7d66` | Warnings and tertiary accents |
-| Soft | `#f6f8f7` | Hover and low-contrast surfaces |
+| Page | `#101310` | Page background |
+| Surface | `#181c18` | Cards, sidebar, and sign-in panels |
+| Raised | `#202620` | Form fields and nested cards |
+| Line | `#353e34` | Dividers and card borders |
+| Ink | `#f0f3eb` | Headings and primary text |
+| Copy | `#d0d8cd` | Body text |
+| Muted | `#aab6a9` | Secondary text |
+| Lime | `#e3f16a` | Primary actions, scores, focus, brand mark |
+| Green | `#a2e3be` | Accepted applications and completed tasks |
+| Amber | `#f3ce86` | Pending applications |
+| Violet | `#c7ccff` | In-progress tasks and forming projects |
+| Red | `#ffb5a9` | Errors, rejected applications, and destructive actions |
 
-The concepts use a true white background. No cream, gray wash, dark mode, glass blur, or content overlay is permitted.
+The original light concept in `docs/design/` is superseded by this theme.
 
 ## Typography
 
@@ -29,20 +33,20 @@ The concepts use a true white background. No cream, gray wash, dark mode, glass 
 
 ## Layout and containers
 
-- Landing: 32px page gutter, max width 1400px; asymmetrical 46/54 hero split.
+- Landing: centered headline and account actions, with a three-step overview beneath.
 - App: 224px fixed sidebar, flexible content, optional 264px right rail.
-- Lists and boards use open rows, separators, and rails. Cards are reserved for recommendation expansion and focused utility modules.
-- Desktop target is 1440×1000; app remains usable at 1280px. Below 900px, sidebar becomes a top/bottom mobile navigation and right rails join the content flow.
+- Recommendation cards reflow to keep the project action and deadline visible on narrow screens.
+- At 1000px and below, right rails move beneath the content. At 760px and below, a top bar provides account actions and the bottom navigation includes Post.
 
 ## Components
 
-- Primary button: chartreuse fill, ink border, 10–12px radius, firm 700 weight.
-- Secondary button: white fill, ink border; text link is underlined only on hover/focus.
+- Primary button: lime fill with dark text and a 9px corner radius.
+- Secondary button: outlined surface with light text.
 - Project row: thin outline, 14px radius, horizontal anatomy; expanded breakdown separated by a single line.
 - Match ring: code-native conic progress ring with centered score.
 - Orbit mark: small code-native circular brand/skill motif; no rasterized UI.
-- Sidebar: open white rail with one mint/chartreuse selected row.
-- Task board: three open columns with colored top rules and tactile rows; no heavy kanban cards.
+- Sidebar: dark rail with a lime indicator for the selected route.
+- Task board: neutral To do, violet In progress, and green Done column accents.
 - Icons: Lucide outline family at 18–22px, stroke 1.8–2, currentColor.
 
 ## Allowed first-viewport copy
@@ -52,5 +56,5 @@ Landing and dashboard visible copy is limited to the text specified in the conce
 ## Motion
 
 - 160–220ms hover/expand transitions.
-- A subtle orbit drift may appear behind the landing recommendation preview.
+- The landing background uses a static CSS grid.
 - All motion stops under `prefers-reduced-motion`.

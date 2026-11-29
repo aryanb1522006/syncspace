@@ -26,12 +26,12 @@ export async function getStudentRecommendationContext(userId, collegeId) {
         COALESCE((SELECT COUNT(*) FROM teams t JOIN team_members tm ON tm.team_id = t.id
           WHERE t.project_id = p.id), 0)::int AS "memberCount",
         COALESCE((SELECT json_agg(json_build_object('skillId', s.id, 'name', s.name,
-          'importance', ps.importance)) FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
+          'importance', ps.importance, 'category', s.category)) FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
           WHERE ps.project_id = p.id), '[]') AS skills
        FROM projects p
        LEFT JOIN student_profiles owner_profile ON owner_profile.user_id = p.owner_id
-       WHERE p.college_id = $1`,
-      [collegeId]
+       WHERE p.college_id = $1 AND p.owner_id <> $2 AND p.status = 'open' AND p.deadline > NOW()`,
+      [collegeId, userId]
     ),
     query('SELECT project_id FROM applications WHERE student_id = $1', [profile.id]),
     query(`SELECT t.project_id FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.student_id = $1`, [profile.id]),

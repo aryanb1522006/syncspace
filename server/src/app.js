@@ -19,6 +19,7 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { requestIdentity } from './middleware/auth.js';
 import { authorizeMetrics, observeRequests, renderMetrics } from './services/metrics.js';
 import { AppError } from './utils/AppError.js';
+import { openApi } from './openapi.js';
 
 export const app = express();
 
@@ -76,6 +77,7 @@ app.get('/api/health/ready', async (req, res, next) => {
     res.status(503).json({ status: 'not_ready', database: 'unavailable' });
   }
 });
+app.get('/api/openapi.json', (_req, res) => res.json(openApi));
 app.get('/api/metrics', authorizeMetrics, renderMetrics);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);

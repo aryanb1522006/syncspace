@@ -23,10 +23,11 @@ export function MatchBreakdown({ match, domain = 'Domain', recommendation }) {
       </div>;
     })}
     {recommendation && <>
-      <h3>Semantic match</h3>
+      <h3>Recommendation score</h3>
       <p className="breakdown__note">
-        Overall {recommendation.finalScore}% = {Math.round((recommendation.weights?.skillScore ?? 0.5) * 100)}% skill overlap
-        + {Math.round((recommendation.weights?.cosineScore ?? 0.5) * 100)}% profile-description similarity
+        {recommendation.semanticAvailable === false
+          ? `Overall ${recommendation.finalScore}% uses skill overlap because profile-description similarity is unavailable.`
+          : `Overall ${recommendation.finalScore}% = ${Math.round((recommendation.weights?.skillScore ?? 0.5) * 100)}% skill overlap + ${Math.round((recommendation.weights?.cosineScore ?? 0.5) * 100)}% profile-description similarity`}
       </p>
       <div className="breakdown__row">
         <span className="breakdown__icon"><Code2 /></span>
@@ -34,12 +35,12 @@ export function MatchBreakdown({ match, domain = 'Domain', recommendation }) {
         <span className="bar"><i style={{ width: `${recommendation.skillScore}%` }} /></span>
         <strong>{recommendation.skillScore}/100</strong>
       </div>
-      <div className="breakdown__row">
+      {recommendation.semanticAvailable !== false && <div className="breakdown__row">
         <span className="breakdown__icon"><Sparkles /></span>
         <span>Profile-description similarity</span>
         <span className="bar"><i style={{ width: `${recommendation.cosineScore}%` }} /></span>
         <strong>{recommendation.cosineScore}/100</strong>
-      </div>
+      </div>}
       {recommendation.matchedSkills?.length > 0 && <p className="breakdown__note">Matched skills: {recommendation.matchedSkills.map((skill) => skill.evidenceSources?.length
         ? `${skill.name} (backed by ${skill.evidenceSources.map((source) => (source === 'github' ? 'GitHub' : 'LinkedIn')).join(' + ')})`
         : skill.name).join(', ')}</p>}

@@ -15,7 +15,7 @@
 | ID | Requirement | Acceptance evidence |
 |---|---|---|
 | FR-01 | The system shall authenticate only identities accepted by the configured institutional policy. | Google token verification is server-side and exact-domain tests reject personal accounts. |
-| FR-02 | A student shall maintain one profile containing identity, department, year, availability, bio, interests, and proficiency-rated skills. | Profile API and responsive edit screen support manual skills and reviewed resume suggestions. |
+| FR-02 | A student shall maintain one profile containing identity, department, year, availability, bio, interests, and skills. | The profile supports manual skills and reviewed GitHub or LinkedIn export suggestions. Students may apply their LinkedIn photo. |
 | FR-03 | A student shall use the same account to join projects and publish projects. | Signed-in navigation exposes Discover and Post a project without changing roles. |
 | FR-04 | An owner shall create, update, publish, close, and delete only their projects. | Ownership middleware/API tests and creator-only controls enforce the lifecycle. |
 | FR-05 | The system shall rank eligible projects and explain score components and gaps. | The API returns required/preferred skill, interest, availability, and commitment components. |
@@ -25,7 +25,7 @@
 | FR-09 | Accepted members shall share a workspace with task creation, assignment, status, and progress. | Team and task endpoints plus the three-state board implement the workflow. |
 | FR-10 | The system shall notify users about material application and team events. | Notification records and polling menu expose unread updates. |
 | FR-11 | A configured verified administrator shall remove tenant projects only with exact-title confirmation and a reason. | Admin route, audit migration, UI confirmation, and negative tests enforce the action. |
-| FR-12 | The system shall store uploaded resumes outside the web process in production. | The storage adapter uses a private S3-compatible Supabase bucket and presigned access. |
+| FR-12 | Existing résumé files shall remain private. | The legacy download route checks ownership and can return a short-lived URL from private storage. New uploads return HTTP 410. |
 
 ## Non-functional requirements
 

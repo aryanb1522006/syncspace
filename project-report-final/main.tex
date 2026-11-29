@@ -64,7 +64,7 @@ The schema relates colleges to users and projects. Each user has a student profi
 
 \section{Verification}
 
-The local candidate passed \textbf{152 backend tests} against a fresh PostgreSQL 17.10 database with all 18 migrations and no skips, \textbf{57 frontend tests}, the Vite production build, and the real HTTP smoke journey. Provider integration tests use simulated external responses. A separate MiniLM verification in the local evaluation audit produced a 384-value embedding and selected a sentence from the original brief.
+The local candidate passed \textbf{151 backend tests} against a fresh PostgreSQL 17.10 database with all 18 migrations and no skips, \textbf{57 frontend tests}, the Vite production build, and the real HTTP smoke journey. Provider integration tests use simulated external responses. A separate MiniLM verification in the local evaluation audit produced a 384-value embedding and selected a sentence from the original brief.
 
 The unauthenticated \nolinkurl{/api/openapi.json} endpoint provides an OpenAPI 3.1 contract with 56 paths and 64 operations. A route parity test checks the paths and methods against Express registrations. The served JSON also passed validation against the OpenAPI Initiative schema.
 
@@ -108,7 +108,7 @@ Local setup and reproduction steps appear in the course testing and evaluation n
   \item Database schema in \nolinkurl{server/migrations/}
   \item API contract in \nolinkurl{server/src/openapi.js}
   \item Smoke test in \nolinkurl{server/scripts/smoke-api.js}
-  \item Load test in \nolinkurl{server/scripts/load-test.js}
+  \item Load test in \nolinkurl{server/scripts/load-api.js}
 \end{itemize}
 
 \end{document}

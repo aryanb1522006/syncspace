@@ -9,7 +9,7 @@
     "test": "node --test",
     "test:coverage": "node --test --experimental-test-coverage",
     "smoke:api": "node scripts/smoke-api.js",
-    "load:api": "node scripts/load-test.js",
+    "load:api": "node scripts/load-api.js",
     "db:migrate": "node src/config/migrate.js",
     "db:seed": "node seed/index.js",
     "db:backfill:embeddings": "node scripts/backfill-project-embeddings.js",

@@ -30,7 +30,7 @@ The pilot cannot be considered ready unless all of these negative cases pass:
 
 ## Local release check and load rehearsal
 
-The 28 November 2026 local run passed 152 backend tests with PostgreSQL and no skips, 57 frontend tests, the production client build, and the API smoke journey. A fresh PostgreSQL 17.10 database applied all 18 migrations. The OpenAPI response matched the mounted routes and passed the OpenAPI Initiative's 3.1 schema validation.
+The local evaluation checks passed 151 backend tests with PostgreSQL and no skips, 57 frontend tests, the production client build, and the API smoke journey. A fresh PostgreSQL 17.10 database applied all 18 migrations. The OpenAPI response matched the mounted routes and passed the OpenAPI Initiative's 3.1 schema validation.
 
 The load rehearsal ran on a Windows host with Node 22.15.0 and a disposable PostgreSQL 17.10 Docker instance. App and load generator shared the host. Four seeded projects were backfilled using the hashing provider, and the test account had two eligible recommendations. The workload sent an equal mix of readiness, authenticated project list, and authenticated recommendations requests. A fixture login and one warm-up per route preceded measurement.
 

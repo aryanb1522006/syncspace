@@ -5,5 +5,7 @@ onlyBuiltDependencies:
   - esbuild
 allowBuilds:
   esbuild: true
+  # The package ships the CPU runtime. Its install script only fetches optional CUDA binaries.
+  onnxruntime-node: false
   protobufjs: true
   sharp: true
